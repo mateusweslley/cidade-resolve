@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registrar Ocorrência — Cidade Resolve</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <link rel="stylesheet" href="css/custom.css">
+  <style>
+    #mini-mapa { height: 200px; border-radius: 8px; }
+    .foto-preview { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; }
+    .star-btn { cursor: pointer; transition: color 0.15s; }
+  </style>
+</head>
+<body class="bg-gray-50">
+
+<!-- Header -->
+<header class="bg-white shadow-sm sticky top-0 z-50">
+  <nav class="container mx-auto px-4 py-4">
+    <div class="flex items-center justify-between">
+      <a href="index.html" class="flex items-center space-x-2">
+        <i class="fas fa-city text-blue-600 text-2xl"></i>
+        <span class="text-xl font-bold text-gray-800">Cidade Resolve</span>
+      </a>
+      <div class="hidden md:flex items-center space-x-6">
+        <a href="index.html" class="text-gray-700 hover:text-blue-600 transition">Início</a>
+        <a href="registrar.html" class="text-blue-600 font-medium">Reportar</a>
+        <a href="acompanhar.html" class="text-gray-700 hover:text-blue-600 transition">Acompanhar</a>
+        <a href="mapa.html" class="text-gray-700 hover:text-blue-600 transition">Mapa</a>
+        <a href="transparencia.html" class="text-gray-700 hover:text-blue-600 transition">Transparência</a>
+        <div id="auth-container"></div>
+      </div>
+      <button id="mobile-menu-btn" class="md:hidden text-gray-700"><i class="fas fa-bars text-xl"></i></button>
+    </div>
+    <div id="mobile-menu" class="hidden md:hidden mt-4 pb-4 space-y-3 border-t pt-4">
+      <a href="index.html" class="block text-gray-700">Início</a>
+      <a href="registrar.html" class="block text-blue-600 font-medium">Reportar</a>
+      <a href="acompanhar.html" class="block text-gray-700">Acompanhar</a>
+      <a href="mapa.html" class="block text-gray-700">Mapa</a>
+      <a href="transparencia.html" class="block text-gray-700">Transparência</a>
+    </div>
+  </nav>
+</header>
+
+<!-- Breadcrumb -->
+<div class="bg-white border-b">
+  <div class="container mx-auto px-4 py-3">
+    <nav class="text-sm text-gray-500">
+      <a href="index.html" class="hover:text-blue-600">Início</a>
+      <i class="fas fa-chevron-right mx-2 text-xs"></i>
+      <span class="text-gray-800 font-medium">Registrar Ocorrência</span>
+    </nav>
+  </div>
+</div>
+
+<div class="container mx-auto px-4 py-8 max-w-3xl">
+  <div class="mb-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-2">Reportar um Problema</h1>
+    <p class="text-gray-600">Preencha o formulário abaixo para registrar sua ocorrência. Protocolo gerado automaticamente.</p>
+  </div>
+
+  <form id="form-registrar" novalidate class="space-y-6">
+    <!-- Tipo de problema -->
+    <div class="bg-white rounded-xl p-6 shadow-sm">
+      <h2 class="font-bold text-gray-800 mb-4 flex items-center">
+        <span class="w-7 h-7 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-bold mr-3">1</span>
+        Tipo de Problema
+      </h2>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="categorias-grid">
+        <div class="col-span-full text-center py-4 text-gray-400">
+          <div class="w-6 h-6 border-2 border-blue-300 border-t-blue-600 rounded-full animate-spin mx-auto mb-2"></div>Carregando...
+        </div>
+      </div>
+      <input type="hidden" id="categoria-selecionada" required>
+      <p id="erro-categoria" class="text-red-500 text-xs mt-2 hidden">Selecione uma categoria.</p>
+      <div id="sla-info" class="hidden mt-3 bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-700">
+        <i class="fas fa-clock mr-2"></i><span id="sla-texto"></span>
+      </div>
+    </div>
+
+    <!-- Dados da ocorrência -->
+    <div class="bg-white rounded-xl p-6 shadow-sm">
+      <h2 class="font-bold text-gray-800 mb-4 flex items-center">
+        <span class="w-7 h-7 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-bold mr-3">2</span>
+        Detalhes
+      </h2>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Título <span class="text-red-500">*</span></label>
+          <input type="text" id="titulo" placeholder="Ex: Buraco grande na Av. Santos Dumont"
+            class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+            maxlength="100">
+          <div class="flex justify-between mt-1">
+            <p id="erro-titulo" class="text-red-500 text-xs hidden"></p>
+            <span id="titulo-count" class="text-xs text-gray-400 ml-auto">0/100</span>
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Descrição <span class="text-red-500">*</span></label>
+          <textarea id="descricao" rows="4" placeholder="Descreva o problema com detalhes: dimensão, riscos, há quanto tempo existe..."
+            class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm resize-none"
+            maxlength="500"></textarea>
+          <div class="flex justify-between mt-1">
+            <p id="erro-descricao" class="text-red-500 text-xs hidden"></p>
+            <span id="descricao-count" class="text-xs text-gray-400 ml-auto">0/500</span>
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Bairro <span class="text-red-500">*</span></label>
+            <select id="bairro"
+              class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm bg-white">
+              <option value="">Selecione o bairro</option>
+              <option>Aldeota</option><option>Meireles</option><option>Centro</option>
+              <option>Iracema</option><option>Benfica</option><option>Dionísio Torres</option>
+              <option>Fátima</option><option>Parquelândia</option><option>Messejana</option>
+              <option>Parangaba</option><option>Bom Jardim</option><option>Jangurussu</option>
+              <option>Conjunto Ceará</option><option>Mondubim</option><option>Barra do Ceará</option>
+              <option>Mucuripe</option><option>Varjota</option><option>Cocó</option>
+              <option>Água Fria</option><option>Cambeba</option><option>Maraponga</option>
+              <option>Damas</option><option>Rodolfo Teófilo</option><option>São João do Tauape</option>
+              <option>Papicu</option><option>Praia de Iracema</option><option>Cais do Porto</option>
+              <option>Castelão</option><option>Edson Queiroz</option><option>Lagoa Redonda</option>
+              <option>Itaperi</option><option>Pici</option><option>Pirambu</option>
+              <option>Jacarecanga</option><option>São Gerardo</option><option>Montese</option>
+              <option>Farias Brito</option><option>Jardim América</option><option>Outro</option>
+            </select>
+            <p id="erro-bairro" class="text-red-500 text-xs mt-1 hidden"></p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Endereço (opcional)</label>
+            <input type="text" id="endereco" placeholder="Rua, número, referência"
+              class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm">
+          </div>
+        </div>
+        <!-- Contato -->
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Email para contato (opcional)</label>
+            <input type="email" id="email-contato" placeholder="para@receber.confirmacao"
+              class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Telefone (opcional)</label>
+            <input type="tel" id="telefone-contato" placeholder="(85) 99999-9999"
+              class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Localização -->
+    <div class="bg-white rounded-xl p-6 shadow-sm">
+      <h2 class="font-bold text-gray-800 mb-4 flex items-center">
+        <span class="w-7 h-7 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-bold mr-3">3</span>
+        Localização
+      </h2>
+      <button type="button" id="btn-geolocalizacao"
+        class="w-full sm:w-auto bg-blue-50 text-blue-700 border border-blue-300 px-4 py-2.5 rounded-lg hover:bg-blue-100 transition text-sm font-medium mb-4">
+        <i class="fas fa-location-arrow mr-2"></i>Usar minha localização
+      </button>
+      <div id="mini-mapa" class="mb-3"></div>
+      <p id="coords-display" class="text-xs text-gray-500 mb-2">Clique no mapa ou use a geolocalização para marcar o local.</p>
+      <input type="hidden" id="latitude">
+      <input type="hidden" id="longitude">
+    </div>
+
+    <!-- Fotos -->
+    <div class="bg-white rounded-xl p-6 shadow-sm">
+      <h2 class="font-bold text-gray-800 mb-4 flex items-center">
+        <span class="w-7 h-7 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-bold mr-3">4</span>
+        Fotos <span class="text-gray-400 text-sm font-normal ml-2">(opcional, máx. 3)</span>
+      </h2>
+      <div id="fotos-previews" class="flex flex-wrap gap-3 mb-4"></div>
+      <label id="label-foto" class="cursor-pointer flex items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 hover:border-blue-400 hover:bg-blue-50 transition">
+        <div class="text-center">
+          <i class="fas fa-camera text-gray-400 text-3xl mb-2 block"></i>
+          <p class="text-sm text-gray-500">Clique para adicionar fotos</p>
+          <p class="text-xs text-gray-400 mt-1">JPG, PNG ou WebP — máx 5MB cada</p>
+        </div>
+        <input type="file" id="input-fotos" accept="image/jpeg,image/png,image/webp" multiple class="hidden">
+      </label>
+      <!-- Barra de progresso upload -->
+      <div id="progresso-upload" class="hidden mt-4">
+        <div class="flex items-center justify-between text-xs text-gray-600 mb-1">
+          <span>Enviando fotos...</span>
+          <span id="progresso-pct">0%</span>
+        </div>
+        <div class="w-full bg-gray-200 rounded-full h-2">
+          <div id="progresso-barra" class="bg-blue-600 h-2 rounded-full transition-all" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Enviar -->
+    <div class="flex flex-col sm:flex-row gap-4">
+      <button type="submit" id="btn-enviar"
+        class="flex-1 bg-blue-600 text-white py-3 rounded-xl font-bold text-lg hover:bg-blue-700 transition shadow-lg">
+        <i class="fas fa-paper-plane mr-2"></i>Registrar Ocorrência
+      </button>
+      <a href="index.html" class="px-6 py-3 border border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition text-center">
+        Cancelar
+      </a>
+    </div>
+  </form>
+</div>
+
+<script>
+const ICONES_CATEGORIA = {
+  'Buraco na rua':        { icon: 'fa-road',            cor: '#ef4444' },
+  'Iluminação pública':   { icon: 'fa-lightbulb',       cor: '#f59e0b' },
+  'Lixo acumulado':       { icon: 'fa-trash',           cor: '#10b981' },
+  'Problema de trânsito': { icon: 'fa-traffic-light',   cor: '#f97316' },
+  'Problema em praça':    { icon: 'fa-tree',             cor: '#8b5cf6' },
+  'Segurança':            { icon: 'fa-shield-alt',       cor: '#dc2626' },
+  'Outro':                { icon: 'fa-exclamation-circle', cor: '#6b7280' }
+};
+
+let miniMapa, markerMini;
+let fotosArquivos = [];
+let slaData = null;
+
+// Mini mapa
+function initMiniMapa() {
+  miniMapa = L.map('mini-mapa').setView([-3.7319, -38.5267], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OSM', maxZoom: 19
+  }).addTo(miniMapa);
+  miniMapa.on('click', (e) => {
+    setMarcador(e.latlng.lat, e.latlng.lng);
+    geocodingReverso(e.latlng.lat, e.latlng.lng);
+  });
+}
+
+function setMarcador(lat, lng) {
+  if (markerMini) miniMapa.removeLayer(markerMini);
+  markerMini = L.marker([lat, lng], { draggable: true }).addTo(miniMapa);
+  markerMini.on('dragend', (e) => {
+    const pos = e.target.getLatLng();
+    document.getElementById('latitude').value = pos.lat.toFixed(6);
+    document.getElementById('longitude').value = pos.lng.toFixed(6);
+    document.getElementById('coords-display').textContent = `📍 Lat: ${pos.lat.toFixed(6)}, Lng: ${pos.lng.toFixed(6)}`;
+    geocodingReverso(pos.lat, pos.lng);
+  });
+  document.getElementById('latitude').value = lat.toFixed(6);
+  document.getElementById('longitude').value = lng.toFixed(6);
+  document.getElementById('coords-display').textContent = `📍 Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}`;
+  miniMapa.setView([lat, lng], 16);
+}
+
+async function geocodingReverso(lat, lng) {
+  try {
+    const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&addressdetails=1`);
+    const data = await resp.json();
+    if (data.address) {
+      const end = [data.address.road, data.address.house_number, data.address.suburb].filter(Boolean).join(', ');
+      if (end) document.getElementById('endereco').value = end;
+    }
+  } catch (e) { /* silencioso */ }
+}
+
+// Geolocalização
+document.getElementById('btn-geolocalizacao').addEventListener('click', () => {
+  if (!navigator.geolocation) { mostrarAlerta('Geolocalização não suportada.', 'aviso'); return; }
+  const btn = document.getElementById('btn-geolocalizacao');
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Localizando...';
+  btn.disabled = true;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      setMarcador(pos.coords.latitude, pos.coords.longitude);
+      geocodingReverso(pos.coords.latitude, pos.coords.longitude);
+      btn.innerHTML = '<i class="fas fa-check mr-2 text-green-600"></i>Localização obtida';
+      btn.disabled = false;
+    },
+    () => { btn.innerHTML = '<i class="fas fa-location-arrow mr-2"></i>Usar minha localização'; btn.disabled = false; mostrarAlerta('Não foi possível obter localização.', 'aviso'); }
+  );
+});
+
+// Categorias
+async function carregarCategorias() {
+  const cats = await buscarCategoriasSLA();
+  const grid = document.getElementById('categorias-grid');
+  if (!cats.length) {
+    const defaults = Object.keys(ICONES_CATEGORIA);
+    grid.innerHTML = defaults.map(c => btnCategoria(c, null)).join('');
+    return;
+  }
+  grid.innerHTML = cats.map(c => btnCategoria(c.nome, c)).join('');
+}
+
+function btnCategoria(nome, sla) {
+  const cfg = ICONES_CATEGORIA[nome] || { icon: 'fa-circle', cor: '#6b7280' };
+  return `
+    <button type="button" onclick="selecionarCategoria('${nome}', ${JSON.stringify(sla).replace(/"/g,'&quot;')})"
+      data-cat="${nome}"
+      class="categoria-btn flex items-center space-x-2 p-3 border-2 border-gray-200 rounded-xl hover:border-blue-400 hover:bg-blue-50 transition text-left text-sm font-medium text-gray-700">
+      <i class="fas ${cfg.icon}" style="color:${cfg.cor}"></i>
+      <span>${nome}</span>
+    </button>`;
+}
+
+function selecionarCategoria(nome, sla) {
+  document.querySelectorAll('.categoria-btn').forEach(b => {
+    b.classList.remove('border-blue-500', 'bg-blue-50', 'text-blue-700');
+    b.classList.add('border-gray-200', 'text-gray-700');
+  });
+  const btn = document.querySelector(`[data-cat="${nome}"]`);
+  if (btn) { btn.classList.add('border-blue-500', 'bg-blue-50', 'text-blue-700'); btn.classList.remove('border-gray-200'); }
+  document.getElementById('categoria-selecionada').value = nome;
+  document.getElementById('erro-categoria').classList.add('hidden');
+  slaData = sla;
+  if (sla) {
+    document.getElementById('sla-info').classList.remove('hidden');
+    document.getElementById('sla-texto').textContent = `Prazo SLA: ${sla.prazo_dias} dias — ${sla.secretaria || ''}`;
+  } else { document.getElementById('sla-info').classList.add('hidden'); }
+}
+
+// Contadores de caracteres
+['titulo', 'descricao'].forEach(id => {
+  const el = document.getElementById(id);
+  const cnt = document.getElementById(id + '-count');
+  el.addEventListener('input', () => cnt.textContent = `${el.value.length}/${el.maxLength}`);
+});
+
+// Upload de fotos
+document.getElementById('input-fotos').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files);
+  for (const file of files) {
+    if (fotosArquivos.length >= 3) { mostrarAlerta('Máximo de 3 fotos.', 'aviso'); break; }
+    if (file.size > 5 * 1024 * 1024) { mostrarAlerta(`Foto "${file.name}" é maior que 5MB.`, 'aviso'); continue; }
+    const comprimida = await comprimirImagem(file);
+    fotosArquivos.push(comprimida);
+    adicionarPreview(comprimida, fotosArquivos.length - 1);
+  }
+  if (fotosArquivos.length >= 3) document.getElementById('label-foto').classList.add('hidden');
+  e.target.value = '';
+});
+
+function adicionarPreview(file, idx) {
+  const url = URL.createObjectURL(file);
+  const div = document.createElement('div');
+  div.className = 'relative';
+  div.id = `preview-${idx}`;
+  div.innerHTML = `
+    <img src="${url}" class="foto-preview">
+    <button type="button" onclick="removerFoto(${idx})"
+      class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs hover:bg-red-600">
+      <i class="fas fa-times"></i>
+    </button>`;
+  document.getElementById('fotos-previews').appendChild(div);
+}
+
+function removerFoto(idx) {
+  fotosArquivos.splice(idx, 1);
+  document.getElementById('fotos-previews').innerHTML = '';
+  fotosArquivos.forEach((f, i) => adicionarPreview(f, i));
+  if (fotosArquivos.length < 3) document.getElementById('label-foto').classList.remove('hidden');
+}
+
+// SUBMIT
+document.getElementById('form-registrar').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const categoria = document.getElementById('categoria-selecionada').value;
+  const titulo    = document.getElementById('titulo').value.trim();
+  const descricao = document.getElementById('descricao').value.trim();
+  const bairro    = document.getElementById('bairro').value;
+  const endereco  = document.getElementById('endereco').value.trim();
+  const emailCon  = document.getElementById('email-contato').value.trim();
+  const telCon    = document.getElementById('telefone-contato').value.trim();
+  const lat       = document.getElementById('latitude').value;
+  const lng       = document.getElementById('longitude').value;
+
+  let valido = true;
+  const limparErros = () => {
+    ['categoria','titulo','descricao','bairro'].forEach(f =>
+      document.getElementById('erro-'+f)?.classList.add('hidden'));
+  };
+  limparErros();
+
+  if (!categoria) { document.getElementById('erro-categoria').classList.remove('hidden'); valido = false; }
+  if (!titulo || titulo.length < 5) { mostrarCampoErro('erro-titulo', 'Título deve ter pelo menos 5 caracteres.'); valido = false; }
+  if (!descricao || descricao.length < 10) { mostrarCampoErro('erro-descricao', 'Descrição deve ter pelo menos 10 caracteres.'); valido = false; }
+  if (!bairro) { mostrarCampoErro('erro-bairro', 'Selecione o bairro.'); valido = false; }
+  if (!valido) return;
+
+  const btn = document.getElementById('btn-enviar');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Registrando...';
+
+  try {
+    // Gerar protocolo
+    const ano = new Date().getFullYear();
+    const protocolo = `CR-${ano}-${Math.floor(Math.random()*9000+1000)}`;
+
+    // Calcular prazo SLA
+    let prazoSla = null;
+    if (slaData) {
+      const prazo = new Date();
+      prazo.setDate(prazo.getDate() + slaData.prazo_dias);
+      prazoSla = prazo.toISOString();
+    }
+
+    // Usuário atual
+    const usuario = await getUsuarioAtual();
+
+    // Inserir ocorrência
+    const ocorrencia = await inserirOcorrencia({
+      protocolo, titulo, descricao, categoria, bairro,
+      endereco: endereco || null,
+      latitude: lat ? parseFloat(lat) : null,
+      longitude: lng ? parseFloat(lng) : null,
+      email_contato: emailCon || null,
+      telefone_contato: telCon || null,
+      prazo_sla: prazoSla,
+      user_id: usuario?.id || null,
+      upvotes: 0
+    });
+
+    // Histórico inicial
+    await inserirHistoricoStatus({
+      ocorrencia_id: ocorrencia.id,
+      status_novo: 'Novo',
+      comentario: 'Ocorrência registrada pelo cidadão.',
+      alterado_por: usuario?.id || null
+    });
+
+    // Upload de fotos
+    if (fotosArquivos.length > 0) {
+      const progresso = document.getElementById('progresso-upload');
+      const barra = document.getElementById('progresso-barra');
+      const pct = document.getElementById('progresso-pct');
+      progresso.classList.remove('hidden');
+      for (let i = 0; i < fotosArquivos.length; i++) {
+        const p = Math.round(((i) / fotosArquivos.length) * 100);
+        barra.style.width = p + '%'; pct.textContent = p + '%';
+        try {
+          const { path, url } = await uploadFoto(fotosArquivos[i], ocorrencia.id);
+          await inserirFoto(ocorrencia.id, path, url, Math.round(fotosArquivos[i].size / 1024));
+        } catch (err) { console.warn('Erro no upload:', err); }
+      }
+      barra.style.width = '100%'; pct.textContent = '100%';
+    }
+
+    mostrarAlerta('Ocorrência registrada com sucesso!', 'sucesso');
+    setTimeout(() => window.location.href = `confirmacao.html?protocolo=${protocolo}`, 800);
+  } catch (err) {
+    console.error(err);
+    mostrarAlerta('Erro ao registrar ocorrência. Tente novamente.', 'erro');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Registrar Ocorrência';
+  }
+});
+
+function mostrarCampoErro(id, msg) {
+  const el = document.getElementById(id);
+  if (el) { el.textContent = msg; el.classList.remove('hidden'); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initMiniMapa();
+  carregarCategorias();
+});
+</script>
+</body>
+</html>

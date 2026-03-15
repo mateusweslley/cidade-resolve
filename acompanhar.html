@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acompanhar Solicitação — Cidade Resolve</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <link rel="stylesheet" href="css/custom.css">
+  <style>
+    #mapa-detalhe { height: 200px; border-radius: 8px; }
+    .star-interativo { cursor: pointer; font-size: 1.5rem; transition: color 0.15s; }
+  </style>
+</head>
+<body class="bg-gray-50">
+
+<header class="bg-white shadow-sm sticky top-0 z-50">
+  <nav class="container mx-auto px-4 py-4">
+    <div class="flex items-center justify-between">
+      <a href="index.html" class="flex items-center space-x-2">
+        <i class="fas fa-city text-blue-600 text-2xl"></i>
+        <span class="text-xl font-bold text-gray-800">Cidade Resolve</span>
+      </a>
+      <div class="hidden md:flex items-center space-x-6">
+        <a href="index.html" class="text-gray-700 hover:text-blue-600 transition">Início</a>
+        <a href="registrar.html" class="text-gray-700 hover:text-blue-600 transition">Reportar</a>
+        <a href="acompanhar.html" class="text-blue-600 font-medium">Acompanhar</a>
+        <a href="mapa.html" class="text-gray-700 hover:text-blue-600 transition">Mapa</a>
+        <a href="transparencia.html" class="text-gray-700 hover:text-blue-600 transition">Transparência</a>
+        <div id="auth-container"></div>
+      </div>
+      <button id="mobile-menu-btn" class="md:hidden text-gray-700"><i class="fas fa-bars text-xl"></i></button>
+    </div>
+    <div id="mobile-menu" class="hidden md:hidden mt-4 pb-4 space-y-3 border-t pt-4">
+      <a href="index.html" class="block text-gray-700">Início</a>
+      <a href="registrar.html" class="block text-gray-700">Reportar</a>
+      <a href="acompanhar.html" class="block text-blue-600 font-medium">Acompanhar</a>
+    </div>
+  </nav>
+</header>
+
+<div class="container mx-auto px-4 py-10 max-w-4xl">
+  <div class="mb-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-2">Acompanhar Solicitação</h1>
+    <p class="text-gray-600">Insira o número do protocolo para verificar o status.</p>
+  </div>
+
+  <!-- Busca -->
+  <div class="bg-white rounded-xl shadow-sm p-6 mb-8">
+    <div class="flex space-x-3">
+      <div class="flex-1 relative">
+        <i class="fas fa-hashtag absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+        <input type="text" id="input-protocolo" placeholder="Ex: CR-2026-1234"
+          class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm uppercase"
+          maxlength="15">
+      </div>
+      <button id="btn-buscar" onclick="buscarPorProtocolo()"
+        class="bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition text-sm">
+        <i class="fas fa-search mr-2"></i>Buscar
+      </button>
+    </div>
+  </div>
+
+  <!-- Resultado -->
+  <div id="resultado" class="hidden"></div>
+
+  <!-- Estado vazio -->
+  <div id="estado-inicial" class="text-center py-16">
+    <i class="fas fa-search text-6xl text-gray-200 mb-4 block"></i>
+    <p class="text-gray-400 text-lg">Insira o protocolo acima para consultar sua solicitação</p>
+    <p class="text-gray-400 text-sm mt-2">Exemplo: CR-2026-1234</p>
+  </div>
+</div>
+
+<!-- Modal login para upvote -->
+<div id="modal-login-upvote" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-xl p-6 max-w-sm mx-4 shadow-2xl text-center">
+    <i class="fas fa-lock text-blue-400 text-4xl mb-3 block"></i>
+    <h3 class="font-bold text-gray-800 mb-2">Faça login para apoiar</h3>
+    <p class="text-gray-600 text-sm mb-6">Você precisa estar logado para apoiar esta ocorrência.</p>
+    <div class="flex space-x-3">
+      <button onclick="document.getElementById('modal-login-upvote').classList.add('hidden')"
+        class="flex-1 border border-gray-300 text-gray-700 py-2 rounded-lg text-sm hover:bg-gray-50">Cancelar</button>
+      <a href="login.html" class="flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-blue-700 text-center">Entrar</a>
+    </div>
+  </div>
+</div>
+
+<script>
+let ocorrenciaAtual = null;
+let usuarioAtual = null;
+
+document.addEventListener('DOMContentLoaded', async () => {
+  usuarioAtual = await getUsuarioAtual();
+  const params = new URLSearchParams(window.location.search);
+  const prot = params.get('protocolo');
+  if (prot) {
+    document.getElementById('input-protocolo').value = prot.toUpperCase();
+    await buscarPorProtocolo();
+  }
+  document.getElementById('input-protocolo').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') buscarPorProtocolo();
+  });
+});
+
+async function buscarPorProtocolo() {
+  const protocolo = document.getElementById('input-protocolo').value.trim().toUpperCase();
+  if (!protocolo) { mostrarAlerta('Digite o protocolo.', 'aviso'); return; }
+
+  const btn = document.getElementById('btn-buscar');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Buscando...';
+
+  mostrarLoading(true);
+  try {
+    const occ = await buscarOcorrenciaPorProtocolo(protocolo);
+    if (!occ) {
+      document.getElementById('estado-inicial').classList.add('hidden');
+      document.getElementById('resultado').classList.remove('hidden');
+      document.getElementById('resultado').innerHTML = `
+        <div class="bg-white rounded-xl shadow-sm p-10 text-center">
+          <i class="fas fa-exclamation-circle text-5xl text-red-300 mb-4 block"></i>
+          <h3 class="text-xl font-bold text-gray-700 mb-2">Protocolo não encontrado</h3>
+          <p class="text-gray-500 text-sm">Verifique o número e tente novamente.</p>
+        </div>`;
+      return;
+    }
+
+    ocorrenciaAtual = occ;
+    const historico = await buscarHistorico(occ.id);
+    const fotos = await buscarFotos(occ.id);
+    const meuUpvote = await verificarUpvote(occ.id, usuarioAtual?.id);
+    const ehDono = usuarioAtual && (usuarioAtual.id === occ.user_id);
+
+    document.getElementById('estado-inicial').classList.add('hidden');
+    document.getElementById('resultado').classList.remove('hidden');
+    document.getElementById('resultado').innerHTML = renderDetalhe(occ, historico, fotos, meuUpvote, ehDono);
+
+    // Mapa
+    if (occ.latitude && occ.longitude) {
+      setTimeout(() => {
+        const m = L.map('mapa-detalhe').setView([occ.latitude, occ.longitude], 16);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(m);
+        L.marker([occ.latitude, occ.longitude]).addTo(m).bindPopup(occ.titulo).openPopup();
+      }, 100);
+    }
+  } catch (err) {
+    mostrarAlerta('Erro ao buscar ocorrência.', 'erro');
+  } finally {
+    mostrarLoading(false);
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-search mr-2"></i>Buscar';
+  }
+}
+
+function renderDetalhe(occ, historico, fotos, meuUpvote, ehDono) {
+  const sla = slaStatus(occ.prazo_sla);
+  const diasAberto = calcularDiasAberto(occ.data);
+  const upvoteAtivo = meuUpvote ? 'bg-blue-600 text-white' : 'bg-white text-blue-600 border border-blue-300';
+
+  return `
+    <div class="space-y-6">
+      <!-- Cabeçalho -->
+      <div class="bg-white rounded-xl shadow-sm p-6">
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
+          <div>
+            <div class="flex items-center space-x-3 mb-2">
+              <span class="text-sm font-mono bg-gray-100 px-3 py-1 rounded-lg text-gray-600">${occ.protocolo}</span>
+              ${badgeStatus(occ.status)}
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800">${occ.titulo}</h2>
+          </div>
+          <!-- Upvote -->
+          <button id="btn-upvote" onclick="toggleUpvoteUI()" 
+            class="flex items-center space-x-2 px-4 py-2 rounded-lg ${upvoteAtivo} font-medium text-sm transition hover:opacity-80">
+            <i class="fas fa-thumbs-up"></i>
+            <span id="count-upvote">${(occ.upvotes || 0).toLocaleString('pt-BR')}</span>
+            <span class="text-xs opacity-80">apoios</span>
+          </button>
+        </div>
+        <p class="text-gray-600 mb-4">${occ.descricao}</p>
+        <div class="grid sm:grid-cols-3 gap-4 text-sm">
+          <div><i class="fas fa-tag text-blue-400 mr-2"></i><span class="text-gray-600">${occ.categoria}</span></div>
+          <div><i class="fas fa-map-marker-alt text-red-400 mr-2"></i><span class="text-gray-600">${occ.bairro}</span></div>
+          <div><i class="fas fa-calendar text-gray-400 mr-2"></i><span class="text-gray-600">${formatarDataHora(occ.data)}</span></div>
+          ${occ.prazo_sla ? `<div><i class="fas fa-clock ${sla.cls} mr-2"></i><span class="${sla.cls} font-medium">${sla.label}</span></div>` : ''}
+          <div><i class="fas fa-hourglass text-gray-400 mr-2"></i><span class="text-gray-600">${diasAberto} dias aberto</span></div>
+          ${occ.avaliacao ? `<div><span class="text-yellow-500">${'★'.repeat(occ.avaliacao)}${'☆'.repeat(5-occ.avaliacao)}</span></div>` : ''}
+        </div>
+      </div>
+
+      <!-- Fotos -->
+      ${fotos.length > 0 ? `
+        <div class="bg-white rounded-xl shadow-sm p-6">
+          <h3 class="font-bold text-gray-800 mb-4"><i class="fas fa-images text-blue-500 mr-2"></i>Fotos</h3>
+          <div class="flex flex-wrap gap-3">
+            ${fotos.map(f => `<a href="${f.url_publica}" target="_blank"><img src="${f.url_publica}" class="w-24 h-24 object-cover rounded-xl hover:opacity-90 transition shadow-sm border"></a>`).join('')}
+          </div>
+        </div>` : ''}
+
+      <!-- Mapa -->
+      ${occ.latitude && occ.longitude ? `
+        <div class="bg-white rounded-xl shadow-sm p-6">
+          <h3 class="font-bold text-gray-800 mb-4"><i class="fas fa-map-marked-alt text-blue-500 mr-2"></i>Localização</h3>
+          <div id="mapa-detalhe"></div>
+          ${occ.endereco ? `<p class="text-sm text-gray-500 mt-2"><i class="fas fa-map-pin mr-1"></i>${occ.endereco}</p>` : ''}
+        </div>` : ''}
+
+      <!-- Timeline -->
+      <div class="bg-white rounded-xl shadow-sm p-6">
+        <h3 class="font-bold text-gray-800 mb-6"><i class="fas fa-history text-blue-500 mr-2"></i>Histórico de Status</h3>
+        ${historico.length === 0 ? '<p class="text-gray-400 text-sm">Nenhuma atualização registrada.</p>' : `
+        <div class="space-y-4">
+          ${historico.map((h, i) => {
+            const ic = iconeStatus(h.status_novo);
+            return `
+            <div class="flex space-x-4">
+              <div class="flex flex-col items-center">
+                <div class="w-9 h-9 ${ic.bg} rounded-full flex items-center justify-center flex-shrink-0">
+                  <i class="fas ${ic.icon} ${ic.color} text-sm"></i>
+                </div>
+                ${i < historico.length - 1 ? '<div class="w-0.5 flex-1 bg-gray-200 mt-1"></div>' : ''}
+              </div>
+              <div class="pb-4 flex-1">
+                <div class="flex items-center justify-between">
+                  <p class="font-semibold text-gray-800 text-sm">${h.status_novo}</p>
+                  <p class="text-xs text-gray-400">${formatarDataHora(h.created_at)}</p>
+                </div>
+                ${h.comentario ? `<p class="text-gray-600 text-sm mt-1">${h.comentario}</p>` : ''}
+              </div>
+            </div>`;
+          }).join('')}
+        </div>`}
+      </div>
+
+      <!-- Avaliação (dono + resolvido) -->
+      ${ehDono && occ.status === 'Resolvido' && !occ.avaliacao ? `
+        <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-6">
+          <h3 class="font-bold text-gray-800 mb-2"><i class="fas fa-star text-yellow-500 mr-2"></i>Avalie a resolução</h3>
+          <p class="text-gray-600 text-sm mb-4">O problema foi resolvido de forma satisfatória?</p>
+          <div class="flex space-x-2 mb-4" id="estrelas-avaliar">
+            ${[1,2,3,4,5].map(n => `
+              <button type="button" class="star-interativo text-gray-300" data-nota="${n}" onclick="selecionarEstrela(${n})">
+                <i class="fas fa-star"></i>
+              </button>`).join('')}
+          </div>
+          <button onclick="enviarAvaliacao('${occ.id}')" id="btn-avaliar" class="bg-yellow-500 text-white px-6 py-2 rounded-lg font-medium hover:bg-yellow-600 transition text-sm" disabled>
+            Enviar avaliação
+          </button>
+        </div>` : ''}
+    </div>`;
+}
+
+let estrelaSelecionada = 0;
+function selecionarEstrela(nota) {
+  estrelaSelecionada = nota;
+  document.querySelectorAll('.star-interativo').forEach((btn, i) => {
+    btn.className = `star-interativo ${i < nota ? 'text-yellow-400' : 'text-gray-300'}`;
+  });
+  document.getElementById('btn-avaliar').disabled = false;
+}
+
+async function enviarAvaliacao(ocorrenciaId) {
+  if (!estrelaSelecionada) return;
+  mostrarLoading(true);
+  try {
+    await salvarAvaliacao(ocorrenciaId, estrelaSelecionada);
+    mostrarAlerta('Avaliação enviada! Obrigado.', 'sucesso');
+    setTimeout(() => buscarPorProtocolo(), 1000);
+  } catch (err) {
+    mostrarAlerta('Erro ao enviar avaliação.', 'erro');
+  } finally {
+    mostrarLoading(false);
+  }
+}
+
+async function toggleUpvoteUI() {
+  if (!usuarioAtual) {
+    document.getElementById('modal-login-upvote').classList.remove('hidden');
+    return;
+  }
+  if (!ocorrenciaAtual) return;
+  const btn = document.getElementById('btn-upvote');
+  btn.disabled = true;
+  try {
+    const ativo = await toggleUpvote(ocorrenciaAtual.id, usuarioAtual.id);
+    const count = document.getElementById('count-upvote');
+    let n = parseInt(count.textContent.replace(/\D/g, '')) || 0;
+    if (ativo) {
+      n++;
+      btn.className = btn.className.replace('bg-white text-blue-600 border border-blue-300', 'bg-blue-600 text-white');
+    } else {
+      n = Math.max(0, n - 1);
+      btn.className = btn.className.replace('bg-blue-600 text-white', 'bg-white text-blue-600 border border-blue-300');
+    }
+    count.textContent = n.toLocaleString('pt-BR');
+  } catch (err) {
+    mostrarAlerta('Erro ao registrar apoio.', 'erro');
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>

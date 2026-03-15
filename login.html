@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entrar — Cidade Resolve</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <link rel="stylesheet" href="css/custom.css">
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-blue-100 min-h-screen flex items-center justify-center p-4">
+
+<div class="w-full max-w-md">
+  <!-- Logo -->
+  <div class="text-center mb-8">
+    <a href="index.html" class="inline-flex items-center space-x-2">
+      <div class="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg">
+        <i class="fas fa-city text-white text-2xl"></i>
+      </div>
+      <span class="text-2xl font-bold text-gray-800">Cidade Resolve</span>
+    </a>
+    <p class="text-gray-500 text-sm mt-2">Fortaleza — CE</p>
+  </div>
+
+  <!-- Card -->
+  <div class="bg-white rounded-2xl shadow-xl overflow-hidden">
+    <!-- Abas -->
+    <div class="flex border-b border-gray-100">
+      <button id="tab-login" onclick="mostrarAba('login')"
+        class="flex-1 py-4 text-sm font-semibold text-blue-600 border-b-2 border-blue-600 transition">
+        <i class="fas fa-sign-in-alt mr-2"></i>Entrar
+      </button>
+      <button id="tab-cadastro" onclick="mostrarAba('cadastro')"
+        class="flex-1 py-4 text-sm font-semibold text-gray-500 hover:text-blue-600 transition">
+        <i class="fas fa-user-plus mr-2"></i>Criar conta
+      </button>
+    </div>
+
+    <!-- Painel Login -->
+    <div id="painel-login" class="p-8">
+      <h2 class="text-xl font-bold text-gray-800 mb-1">Bem-vindo de volta!</h2>
+      <p class="text-gray-500 text-sm mb-6">Entre com sua conta para continuar</p>
+      <form id="form-login" novalidate>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <div class="relative">
+              <i class="fas fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <input type="email" id="login-email" placeholder="seu@email.com"
+                class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                required>
+            </div>
+            <p id="erro-login-email" class="text-red-500 text-xs mt-1 hidden"></p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Senha</label>
+            <div class="relative">
+              <i class="fas fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <input type="password" id="login-senha" placeholder="Sua senha"
+                class="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                required>
+              <button type="button" onclick="toggleSenha('login-senha', 'eye-login')"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                <i id="eye-login" class="fas fa-eye"></i>
+              </button>
+            </div>
+            <p id="erro-login-senha" class="text-red-500 text-xs mt-1 hidden"></p>
+          </div>
+        </div>
+        <div class="flex items-center justify-end mt-2">
+          <button type="button" onclick="abrirModalRecuperacao()"
+            class="text-sm text-blue-600 hover:text-blue-700 hover:underline">
+            Esqueci minha senha
+          </button>
+        </div>
+        <div id="erro-login-geral" class="hidden mt-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3 flex items-center space-x-2">
+          <i class="fas fa-exclamation-circle flex-shrink-0"></i>
+          <span id="erro-login-msg"></span>
+        </div>
+        <button type="submit" id="btn-login"
+          class="w-full mt-6 bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition shadow-sm">
+          <i class="fas fa-sign-in-alt mr-2"></i>Entrar
+        </button>
+      </form>
+      <div class="mt-4 text-center">
+        <a href="index.html" class="text-sm text-gray-500 hover:text-gray-700 underline">
+          Continuar sem login
+        </a>
+      </div>
+    </div>
+
+    <!-- Painel Cadastro -->
+    <div id="painel-cadastro" class="p-8 hidden">
+      <h2 class="text-xl font-bold text-gray-800 mb-1">Criar conta</h2>
+      <p class="text-gray-500 text-sm mb-6">Junte-se à plataforma de Fortaleza</p>
+      <form id="form-cadastro" novalidate>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Nome completo</label>
+            <div class="relative">
+              <i class="fas fa-user absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <input type="text" id="cad-nome" placeholder="Seu nome completo"
+                class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                required minlength="3">
+            </div>
+            <p id="erro-cad-nome" class="text-red-500 text-xs mt-1 hidden"></p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <div class="relative">
+              <i class="fas fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <input type="email" id="cad-email" placeholder="seu@email.com"
+                class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                required>
+            </div>
+            <p id="erro-cad-email" class="text-red-500 text-xs mt-1 hidden"></p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Telefone <span class="text-gray-400">(opcional)</span></label>
+            <div class="relative">
+              <i class="fas fa-phone absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <input type="tel" id="cad-telefone" placeholder="(85) 99999-9999"
+                class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm">
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Senha</label>
+            <div class="relative">
+              <i class="fas fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <input type="password" id="cad-senha" placeholder="Mínimo 8 caracteres"
+                class="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                required minlength="8">
+              <button type="button" onclick="toggleSenha('cad-senha', 'eye-cad')"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                <i id="eye-cad" class="fas fa-eye"></i>
+              </button>
+            </div>
+            <!-- Força da senha -->
+            <div class="mt-2">
+              <div class="flex space-x-1">
+                <div id="forca-1" class="h-1 flex-1 rounded bg-gray-200"></div>
+                <div id="forca-2" class="h-1 flex-1 rounded bg-gray-200"></div>
+                <div id="forca-3" class="h-1 flex-1 rounded bg-gray-200"></div>
+                <div id="forca-4" class="h-1 flex-1 rounded bg-gray-200"></div>
+              </div>
+              <p id="forca-label" class="text-xs text-gray-400 mt-1"></p>
+            </div>
+            <p id="erro-cad-senha" class="text-red-500 text-xs mt-1 hidden"></p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Confirmar senha</label>
+            <div class="relative">
+              <i class="fas fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <input type="password" id="cad-confirmar" placeholder="Repita sua senha"
+                class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                required>
+            </div>
+            <p id="erro-cad-confirmar" class="text-red-500 text-xs mt-1 hidden"></p>
+          </div>
+        </div>
+        <div id="erro-cad-geral" class="hidden mt-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3 flex items-center space-x-2">
+          <i class="fas fa-exclamation-circle flex-shrink-0"></i>
+          <span id="erro-cad-msg"></span>
+        </div>
+        <button type="submit" id="btn-cadastro"
+          class="w-full mt-6 bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition shadow-sm">
+          <i class="fas fa-user-plus mr-2"></i>Criar conta
+        </button>
+      </form>
+      <div class="mt-4 text-center">
+        <a href="index.html" class="text-sm text-gray-500 hover:text-gray-700 underline">
+          Continuar sem login
+        </a>
+      </div>
+    </div>
+
+    <!-- Mensagem de sucesso -->
+    <div id="painel-sucesso" class="p-8 hidden text-center">
+      <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-envelope text-green-600 text-2xl"></i>
+      </div>
+      <h2 class="text-xl font-bold text-gray-800 mb-2">Conta criada!</h2>
+      <p class="text-gray-600 text-sm mb-6">Verifique seu email para confirmar o cadastro antes de acessar a plataforma.</p>
+      <a href="index.html" class="bg-blue-600 text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 transition">
+        Ir para o início
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Modal recuperação de senha -->
+<div id="modal-recuperacao" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-xl p-6 max-w-sm mx-4 shadow-2xl w-full">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-bold text-gray-800">Recuperar senha</h3>
+      <button onclick="fecharModalRecuperacao()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times"></i></button>
+    </div>
+    <p class="text-gray-600 text-sm mb-4">Informe seu email e enviaremos um link para redefinir sua senha.</p>
+    <input type="email" id="recuperacao-email" placeholder="seu@email.com"
+      class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm mb-4">
+    <div id="msg-recuperacao" class="hidden text-sm rounded-lg p-3 mb-4"></div>
+    <button onclick="enviarRecuperacao()" id="btn-recuperacao"
+      class="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition text-sm">
+      <i class="fas fa-paper-plane mr-2"></i>Enviar link
+    </button>
+  </div>
+</div>
+
+<script>
+function mostrarAba(aba) {
+  document.getElementById('painel-login').classList.toggle('hidden', aba !== 'login');
+  document.getElementById('painel-cadastro').classList.toggle('hidden', aba !== 'cadastro');
+  document.getElementById('painel-sucesso').classList.add('hidden');
+  document.getElementById('tab-login').className = aba === 'login'
+    ? 'flex-1 py-4 text-sm font-semibold text-blue-600 border-b-2 border-blue-600 transition'
+    : 'flex-1 py-4 text-sm font-semibold text-gray-500 hover:text-blue-600 transition';
+  document.getElementById('tab-cadastro').className = aba === 'cadastro'
+    ? 'flex-1 py-4 text-sm font-semibold text-blue-600 border-b-2 border-blue-600 transition'
+    : 'flex-1 py-4 text-sm font-semibold text-gray-500 hover:text-blue-600 transition';
+}
+
+function toggleSenha(id, eyeId) {
+  const input = document.getElementById(id);
+  const eye = document.getElementById(eyeId);
+  if (input.type === 'password') { input.type = 'text'; eye.className = 'fas fa-eye-slash'; }
+  else { input.type = 'password'; eye.className = 'fas fa-eye'; }
+}
+
+function mostrarErro(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.toggle('hidden', !msg);
+}
+
+// Força da senha
+document.addEventListener('DOMContentLoaded', () => {
+  const senhaInput = document.getElementById('cad-senha');
+  if (senhaInput) {
+    senhaInput.addEventListener('input', () => {
+      const v = senhaInput.value;
+      let score = 0;
+      if (v.length >= 8) score++;
+      if (/[A-Z]/.test(v)) score++;
+      if (/[0-9]/.test(v)) score++;
+      if (/[^A-Za-z0-9]/.test(v)) score++;
+      const cores = ['bg-red-400','bg-orange-400','bg-yellow-400','bg-green-500'];
+      const labels = ['Fraca','Razoável','Boa','Forte'];
+      for (let i = 1; i <= 4; i++) {
+        const bar = document.getElementById(`forca-${i}`);
+        bar.className = `h-1 flex-1 rounded ${i <= score ? cores[score-1] : 'bg-gray-200'}`;
+      }
+      document.getElementById('forca-label').textContent = score > 0 ? labels[score-1] : '';
+    });
+  }
+
+  // Verificar se já está logado
+  db.auth.getSession().then(({ data: { session } }) => {
+    if (session) {
+      const retorno = new URLSearchParams(window.location.search).get('retorno');
+      window.location.href = retorno || 'index.html';
+    }
+  });
+
+  // URL params
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('modo') === 'cadastro') mostrarAba('cadastro');
+});
+
+// FORM LOGIN
+document.getElementById('form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  const senha = document.getElementById('login-senha').value;
+  let valido = true;
+  mostrarErro('erro-login-email', '');
+  mostrarErro('erro-login-senha', '');
+  document.getElementById('erro-login-geral').classList.add('hidden');
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    mostrarErro('erro-login-email', 'Informe um email válido.'); valido = false;
+  }
+  if (!senha) { mostrarErro('erro-login-senha', 'Informe sua senha.'); valido = false; }
+  if (!valido) return;
+  const btn = document.getElementById('btn-login');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Entrando...';
+  const result = await fazerLogin(email, senha);
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fas fa-sign-in-alt mr-2"></i>Entrar';
+  if (result.sucesso) {
+    mostrarAlerta('Login realizado com sucesso!', 'sucesso');
+    const retorno = new URLSearchParams(window.location.search).get('retorno');
+    setTimeout(() => window.location.href = retorno || 'index.html', 800);
+  } else {
+    document.getElementById('erro-login-msg').textContent = result.erro;
+    document.getElementById('erro-login-geral').classList.remove('hidden');
+  }
+});
+
+// FORM CADASTRO
+document.getElementById('form-cadastro').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const nome = document.getElementById('cad-nome').value.trim();
+  const email = document.getElementById('cad-email').value.trim();
+  const telefone = document.getElementById('cad-telefone').value.trim();
+  const senha = document.getElementById('cad-senha').value;
+  const confirmar = document.getElementById('cad-confirmar').value;
+  let valido = true;
+  ['cad-nome','cad-email','cad-senha','cad-confirmar'].forEach(id => mostrarErro('erro-'+id, ''));
+  document.getElementById('erro-cad-geral').classList.add('hidden');
+  if (!nome || nome.length < 3) { mostrarErro('erro-cad-nome', 'Nome deve ter pelo menos 3 caracteres.'); valido = false; }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { mostrarErro('erro-cad-email', 'Email inválido.'); valido = false; }
+  if (!senha || senha.length < 8) { mostrarErro('erro-cad-senha', 'Senha deve ter pelo menos 8 caracteres.'); valido = false; }
+  if (senha !== confirmar) { mostrarErro('erro-cad-confirmar', 'As senhas não coincidem.'); valido = false; }
+  if (!valido) return;
+  const btn = document.getElementById('btn-cadastro');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Criando conta...';
+  const result = await fazerCadastro(nome, email, senha, telefone);
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fas fa-user-plus mr-2"></i>Criar conta';
+  if (result.sucesso) {
+    if (result.confirmacaoNecessaria) {
+      document.getElementById('painel-cadastro').classList.add('hidden');
+      document.getElementById('painel-sucesso').classList.remove('hidden');
+    } else {
+      mostrarAlerta('Conta criada com sucesso!', 'sucesso');
+      setTimeout(() => window.location.href = 'index.html', 1000);
+    }
+  } else {
+    document.getElementById('erro-cad-msg').textContent = result.erro;
+    document.getElementById('erro-cad-geral').classList.remove('hidden');
+  }
+});
+
+function abrirModalRecuperacao() { document.getElementById('modal-recuperacao').classList.remove('hidden'); }
+function fecharModalRecuperacao() { document.getElementById('modal-recuperacao').classList.add('hidden'); }
+
+async function enviarRecuperacao() {
+  const email = document.getElementById('recuperacao-email').value.trim();
+  const msg = document.getElementById('msg-recuperacao');
+  if (!email) { msg.className = 'text-sm rounded-lg p-3 mb-4 bg-red-50 text-red-700'; msg.textContent = 'Informe seu email.'; msg.classList.remove('hidden'); return; }
+  const btn = document.getElementById('btn-recuperacao');
+  btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Enviando...';
+  const result = await recuperarSenha(email);
+  btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Enviar link';
+  if (result.sucesso) {
+    msg.className = 'text-sm rounded-lg p-3 mb-4 bg-green-50 text-green-700';
+    msg.textContent = 'Link enviado! Verifique sua caixa de entrada.';
+  } else {
+    msg.className = 'text-sm rounded-lg p-3 mb-4 bg-red-50 text-red-700';
+    msg.textContent = result.erro;
+  }
+  msg.classList.remove('hidden');
+}
+</script>
+</body>
+</html>

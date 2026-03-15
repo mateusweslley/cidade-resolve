@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa de Ocorrências — Cidade Resolve</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.4.1/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <link rel="stylesheet" href="css/custom.css">
+  <style>
+    #map { height: calc(100vh - 64px); }
+    #painel-filtros { width: 280px; min-width: 280px; }
+  </style>
+</head>
+<body class="bg-gray-50">
+
+<header class="bg-white shadow-sm h-16 flex items-center sticky top-0 z-[1000]">
+  <nav class="container mx-auto px-4 flex items-center justify-between w-full">
+    <div class="flex items-center space-x-4">
+      <a href="index.html" class="flex items-center space-x-2">
+        <i class="fas fa-city text-blue-600 text-xl"></i>
+        <span class="font-bold text-gray-800">Cidade Resolve</span>
+      </a>
+      <span class="text-gray-300">|</span>
+      <span class="text-gray-600 text-sm font-medium"><i class="fas fa-map mr-1 text-blue-500"></i>Mapa de Ocorrências</span>
+    </div>
+    <div class="flex items-center space-x-4">
+      <div class="hidden md:flex items-center space-x-4 text-sm">
+        <a href="registrar.html" class="text-gray-600 hover:text-blue-600">Reportar</a>
+        <a href="acompanhar.html" class="text-gray-600 hover:text-blue-600">Acompanhar</a>
+        <a href="transparencia.html" class="text-gray-600 hover:text-blue-600">Transparência</a>
+      </div>
+      <div id="auth-container"></div>
+    </div>
+  </nav>
+</header>
+
+<div class="flex" style="height:calc(100vh - 64px)">
+  <!-- Painel lateral de filtros -->
+  <div id="painel-filtros" class="bg-white shadow-lg overflow-y-auto flex-shrink-0 z-[999] transition-all">
+    <div class="p-4 border-b">
+      <h2 class="font-bold text-gray-800 mb-3"><i class="fas fa-filter text-blue-500 mr-2"></i>Filtros</h2>
+
+      <!-- Busca por endereço -->
+      <div class="mb-4">
+        <label class="text-xs font-medium text-gray-600 mb-1 block">Buscar endereço</label>
+        <div class="flex space-x-2">
+          <input type="text" id="busca-endereco" placeholder="Rua, bairro..."
+            class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+          <button onclick="buscarEndereco()" class="bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 text-sm">
+            <i class="fas fa-search"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Toggle mapa de calor -->
+      <div class="mb-4 flex items-center justify-between">
+        <span class="text-xs font-medium text-gray-600">Modo Calor</span>
+        <button id="btn-calor" onclick="toggleCalor()"
+          class="relative inline-flex h-6 w-11 items-center rounded-full bg-gray-300 transition-colors focus:outline-none">
+          <span id="toggle-knob" class="inline-block w-4 h-4 transform bg-white rounded-full transition-transform translate-x-1"></span>
+        </button>
+      </div>
+
+      <!-- Status -->
+      <div class="mb-4">
+        <label class="text-xs font-medium text-gray-600 mb-2 block">Status</label>
+        <div class="space-y-2">
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-status rounded" value="Novo" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Novo</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-status rounded" value="Em análise" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Em análise</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-status rounded" value="Em andamento" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Em andamento</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-status rounded" value="Resolvido" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Resolvido</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-status rounded" value="Rejeitado" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Rejeitado</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Categorias -->
+      <div class="mb-4">
+        <label class="text-xs font-medium text-gray-600 mb-2 block">Categoria</label>
+        <div id="filtros-categorias" class="space-y-2">
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-cat rounded" value="Buraco na via" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Buraco na via</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-cat rounded" value="Iluminação pública" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Iluminação pública</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-cat rounded" value="Lixo e entulho" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Lixo e entulho</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-cat rounded" value="Calçada danificada" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Calçada danificada</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-cat rounded" value="Árvore caída" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Árvore caída</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-cat rounded" value="Alagamento" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Alagamento</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-cat rounded" value="Vandalismo" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Vandalismo</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-cat rounded" value="Esgoto a céu aberto" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Esgoto a céu aberto</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-cat rounded" value="Sinalização de trânsito" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Sinalização de trânsito</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" class="filtro-cat rounded" value="Outros" checked onchange="aplicarFiltros()">
+            <span class="text-sm text-gray-700">Outros</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Contador -->
+      <div class="bg-blue-50 rounded-lg p-3 text-center">
+        <p id="contador-marcadores" class="text-2xl font-bold text-blue-700">0</p>
+        <p class="text-xs text-blue-500">ocorrências visíveis</p>
+      </div>
+
+      <!-- Carregar mais -->
+      <button id="btn-carregar-mais" onclick="carregarMais()"
+        class="w-full mt-4 bg-gray-100 text-gray-700 py-2 rounded-lg text-sm hover:bg-gray-200 transition">
+        <i class="fas fa-plus mr-1"></i>Carregar mais
+      </button>
+    </div>
+
+    <div class="p-4">
+      <a href="registrar.html" class="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium text-sm flex items-center justify-center space-x-2 hover:bg-blue-700 transition">
+        <i class="fas fa-plus-circle"></i><span>Reportar Problema</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Mapa -->
+  <div id="map" class="flex-1"></div>
+
+  <!-- Botão colapsar painel (mobile) -->
+  <button id="btn-toggle-painel" onclick="togglePainel()"
+    class="fixed bottom-4 left-4 z-[1001] bg-blue-600 text-white w-10 h-10 rounded-full shadow-lg md:hidden flex items-center justify-center">
+    <i class="fas fa-sliders-h"></i>
+  </button>
+</div>
+
+<script>
+let map, clusterGroup, heatLayer;
+let todasOcorrencias = [];
+let offset = 0;
+const LIMIT = 100;
+let modoCalor = false;
+let painelAberto = true;
+
+// Cores por status
+const CORES_STATUS = {
+  'Novo':         '#3b82f6',
+  'Em análise':   '#f59e0b',
+  'Em andamento': '#f97316',
+  'Resolvido':    '#10b981',
+  'Rejeitado':    '#ef4444',
+  'Arquivado':    '#9ca3af'
+};
+
+function inicializarMapa() {
+  map = L.map('map').setView([-3.7319, -38.5267], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors', maxZoom: 19
+  }).addTo(map);
+  clusterGroup = L.markerClusterGroup({ maxClusterRadius: 60 });
+  map.addLayer(clusterGroup);
+  carregarOcorrencias();
+}
+
+async function carregarOcorrencias() {
+  mostrarLoading(true);
+  try {
+    const { data } = await db
+      .from('ocorrencias')
+      .select('id,titulo,protocolo,status,categoria,bairro,latitude,longitude,upvotes,data')
+      .not('latitude', 'is', null)
+      .not('longitude', 'is', null)
+      .order('data', { ascending: false })
+      .range(offset, offset + LIMIT - 1);
+    if (data && data.length > 0) {
+      todasOcorrencias = [...todasOcorrencias, ...data];
+      offset += data.length;
+      if (data.length < LIMIT) document.getElementById('btn-carregar-mais').disabled = true;
+    }
+    aplicarFiltros();
+  } catch (err) {
+    mostrarAlerta('Erro ao carregar ocorrências.', 'erro');
+  } finally {
+    mostrarLoading(false);
+  }
+}
+
+async function carregarMais() {
+  await carregarOcorrencias();
+}
+
+function aplicarFiltros() {
+  const statusAtivos = Array.from(document.querySelectorAll('.filtro-status:checked')).map(e => e.value);
+  const catsAtivas  = Array.from(document.querySelectorAll('.filtro-cat:checked')).map(e => e.value);
+
+  const filtradas = todasOcorrencias.filter(o =>
+    statusAtivos.includes(o.status) && catsAtivas.includes(o.categoria)
+  );
+
+  clusterGroup.clearLayers();
+  if (heatLayer) map.removeLayer(heatLayer);
+
+  const heatPoints = [];
+  filtradas.forEach(o => {
+    const cor = CORES_STATUS[o.status] || '#6b7280';
+    const icon = L.divIcon({
+      html: `<div style="background:${cor};width:12px;height:12px;border-radius:50%;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>`,
+      iconSize: [12, 12], iconAnchor: [6, 6], className: ''
+    });
+    const marker = L.marker([o.latitude, o.longitude], { icon });
+    const fotos = ''; // carregaria async
+    marker.bindPopup(`
+      <div style="min-width:200px;font-family:sans-serif">
+        <p style="font-size:11px;color:#6b7280;margin:0 0 4px">${o.protocolo || ''}</p>
+        <p style="font-weight:600;font-size:13px;margin:0 0 6px">${o.titulo}</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:11px">
+          <span style="background:#eff6ff;color:#3b82f6;padding:2px 8px;border-radius:12px">${o.categoria}</span>
+          <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:12px">${o.status}</span>
+        </div>
+        <p style="font-size:11px;color:#6b7280;margin:0 0 6px">📍 ${o.bairro || ''} | 👍 ${o.upvotes || 0}</p>
+        <a href="acompanhar.html?protocolo=${o.protocolo}" style="display:inline-block;background:#3b82f6;color:white;padding:4px 12px;border-radius:6px;font-size:11px;text-decoration:none">
+          Ver detalhes →
+        </a>
+      </div>`, { maxWidth: 250 });
+    clusterGroup.addLayer(marker);
+    heatPoints.push([o.latitude, o.longitude, (o.upvotes || 1) / 10]);
+  });
+
+  if (modoCalor) {
+    heatLayer = L.heatLayer(heatPoints, { radius: 25, blur: 15, maxZoom: 17 });
+    map.addLayer(heatLayer);
+    clusterGroup.clearLayers();
+  }
+
+  document.getElementById('contador-marcadores').textContent = filtradas.length.toLocaleString('pt-BR');
+}
+
+function toggleCalor() {
+  modoCalor = !modoCalor;
+  const btn = document.getElementById('btn-calor');
+  const knob = document.getElementById('toggle-knob');
+  if (modoCalor) {
+    btn.classList.replace('bg-gray-300', 'bg-blue-500');
+    knob.classList.replace('translate-x-1', 'translate-x-6');
+  } else {
+    btn.classList.replace('bg-blue-500', 'bg-gray-300');
+    knob.classList.replace('translate-x-6', 'translate-x-1');
+  }
+  aplicarFiltros();
+}
+
+async function buscarEndereco() {
+  const termo = document.getElementById('busca-endereco').value.trim();
+  if (!termo) return;
+  try {
+    const resp = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(termo + ', Fortaleza, CE, Brasil')}&format=json&limit=1`);
+    const data = await resp.json();
+    if (data && data[0]) {
+      map.setView([parseFloat(data[0].lat), parseFloat(data[0].lon)], 16);
+    } else {
+      mostrarAlerta('Endereço não encontrado.', 'aviso');
+    }
+  } catch { mostrarAlerta('Erro na busca de endereço.', 'erro'); }
+}
+
+function togglePainel() {
+  painelAberto = !painelAberto;
+  document.getElementById('painel-filtros').style.width = painelAberto ? '280px' : '0';
+}
+
+document.addEventListener('DOMContentLoaded', inicializarMapa);
+
+document.getElementById('busca-endereco').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') buscarEndereco();
+});
+</script>
+</body>
+</html>

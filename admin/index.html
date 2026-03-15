@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel Admin — Cidade Resolve</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="../js/supabase.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/auth.js"></script>
+  <link rel="stylesheet" href="../css/custom.css">
+  <style>
+    * { font-family: 'DM Sans', sans-serif; }
+    .mono { font-family: 'DM Mono', monospace; }
+
+    body { background: #f0f2f5; margin: 0; }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 220px; flex-shrink: 0;
+      background: #0f172a;
+      display: flex; flex-direction: column;
+      height: 100vh; position: fixed; left: 0; top: 0;
+    }
+    .sidebar-logo {
+      padding: 20px 16px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .sidebar-logo .brand { font-size: 15px; font-weight: 700; color: #fff; }
+    .sidebar-logo .sub   { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    .sidebar-nav { flex: 1; padding: 12px 10px; overflow-y: auto; }
+    .nav-section { font-size: 10px; font-weight: 600; color: #475569; text-transform: uppercase;
+                   letter-spacing: 0.8px; padding: 8px 8px 4px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: 8px;
+      font-size: 13px; font-weight: 500; color: #94a3b8;
+      text-decoration: none; transition: background 0.15s, color 0.15s;
+      margin-bottom: 2px;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.06); color: #e2e8f0; }
+    .nav-item.active { background: rgba(59,130,246,0.15); color: #60a5fa; }
+    .nav-item i { width: 16px; text-align: center; font-size: 13px; }
+
+    .sidebar-footer {
+      padding: 12px 16px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .user-chip {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+    }
+    .user-avatar {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; color: #fff; flex-shrink: 0;
+    }
+    .user-name  { font-size: 13px; font-weight: 600; color: #e2e8f0; }
+    .user-role  { font-size: 11px; color: #64748b; }
+    .logout-btn {
+      width: 100%; display: flex; align-items: center; gap: 6px;
+      font-size: 12px; color: #64748b; background: none; border: none;
+      cursor: pointer; padding: 4px 0; transition: color 0.15s;
+    }
+    .logout-btn:hover { color: #f87171; }
+
+    /* ── Main ── */
+    .main-wrap { margin-left: 220px; min-height: 100vh; display: flex; flex-direction: column; }
+
+    .topbar {
+      background: #fff; border-bottom: 1px solid #e8eaed;
+      padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 40;
+    }
+    .topbar h1 { font-size: 16px; font-weight: 700; color: #0f172a; }
+    .topbar p  { font-size: 12px; color: #94a3b8; }
+
+    .filter-select {
+      background: #f8fafc; border: 1px solid #e2e8f0;
+      border-radius: 8px; padding: 7px 28px 7px 10px;
+      font-size: 12px; font-weight: 500; color: #374151;
+      outline: none; cursor: pointer; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 8px center;
+      transition: border-color 0.15s;
+    }
+    .filter-select:focus { border-color: #3b82f6; }
+
+    .content { padding: 20px 24px; flex: 1; }
+
+    /* ── Cards ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 20px; }
+    @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2,1fr); } }
+
+    .kpi-card {
+      background: #fff; border: 1px solid #e8eaed;
+      border-radius: 12px; padding: 16px;
+      transition: box-shadow 0.2s;
+    }
+    .kpi-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.07); }
+    .kpi-card.danger { border-left: 3px solid #ef4444; }
+
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .kpi-label { font-size: 11px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+    .kpi-val  { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; line-height: 1; }
+
+    .card {
+      background: #fff; border: 1px solid #e8eaed;
+      border-radius: 12px; overflow: hidden;
+    }
+    .card-head {
+      padding: 14px 16px; border-bottom: 1px solid #f0f1f3;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card-title { font-size: 13px; font-weight: 600; color: #374151; }
+
+    /* ── Charts grid ── */
+    .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .charts-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 900px) { .charts-grid, .charts-row2 { grid-template-columns: 1fr; } }
+
+    /* ── Table ── */
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th {
+      text-align: left; padding: 9px 14px;
+      font-size: 10px; font-weight: 600; color: #9ca3af;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      background: #f9fafb; border-bottom: 1px solid #f0f1f3;
+    }
+    .data-table td { padding: 10px 14px; border-bottom: 1px solid #f9fafb; font-size: 12px; }
+    .data-table tbody tr:hover { background: #fef2f2; }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+
+    /* Badges */
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+    .badge-novo        { background: #eff6ff; color: #2563eb; }
+    .badge-analise     { background: #fefce8; color: #ca8a04; }
+    .badge-andamento   { background: #fff7ed; color: #ea580c; }
+    .badge-resolvido   { background: #f0fdf4; color: #16a34a; }
+    .badge-rejeitado   { background: #fef2f2; color: #dc2626; }
+
+    /* Urgente pill */
+    .urgente-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 6px;
+      font-size: 11px; font-weight: 600;
+    }
+    .urgente-vencido { background: #fef2f2; color: #dc2626; }
+    .urgente-48h     { background: #fff7ed; color: #ea580c; }
+
+    /* Atividade */
+    .activity-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #f9fafb; }
+    .activity-item:last-child { border-bottom: none; }
+    .activity-dot { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+    /* Manage btn */
+    .btn-manage {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 10px; border-radius: 6px;
+      background: #eff6ff; color: #2563eb;
+      font-size: 11px; font-weight: 600; text-decoration: none;
+      transition: background 0.15s;
+    }
+    .btn-manage:hover { background: #dbeafe; }
+
+    /* Pulse dot */
+    .pulse { width: 8px; height: 8px; border-radius: 50%; background: #ef4444;
+             box-shadow: 0 0 0 0 rgba(239,68,68,0.4); animation: pulse 1.5s infinite; }
+    @keyframes pulse {
+      0%  { box-shadow: 0 0 0 0 rgba(239,68,68,0.4); }
+      70% { box-shadow: 0 0 0 6px rgba(239,68,68,0); }
+      100%{ box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    }
+
+    @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+    .fade-up { animation: fadeUp 0.35s ease forwards; }
+    .d1{animation-delay:.04s;opacity:0} .d2{animation-delay:.08s;opacity:0}
+    .d3{animation-delay:.12s;opacity:0} .d4{animation-delay:.16s;opacity:0}
+  </style>
+</head>
+<body>
+<div style="display:flex">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <a href="../index.html" style="text-decoration:none;display:flex;align-items:center;gap:8px">
+        <i class="fas fa-city" style="color:#3b82f6;font-size:18px"></i>
+        <div>
+          <div class="brand">Cidade Resolve</div>
+          <div class="sub">Painel Administrativo</div>
+        </div>
+      </a>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section">Gestão</div>
+      <a href="index.html" class="nav-item active">
+        <i class="fas fa-chart-pie"></i> Dashboard
+      </a>
+      <a href="ocorrencias.html" class="nav-item">
+        <i class="fas fa-clipboard-list"></i> Ocorrências
+      </a>
+      <a href="usuarios.html" class="nav-item">
+        <i class="fas fa-users"></i> Usuários
+      </a>
+      <div class="nav-section" style="margin-top:8px">Sistema</div>
+      <a href="../index.html" class="nav-item">
+        <i class="fas fa-globe"></i> Site público
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="admin-avatar">A</div>
+        <div>
+          <div class="user-name" id="admin-nome">Carregando...</div>
+          <div class="user-role" id="admin-role">—</div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="fazerLogout()">
+        <i class="fas fa-sign-out-alt"></i> Sair da conta
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main-wrap">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div>
+        <h1>Dashboard</h1>
+        <p>Visão geral das ocorrências</p>
+      </div>
+      <select id="filtro-admin" onchange="recarregar()" class="filter-select">
+        <option value="0">Hoje</option>
+        <option value="7">7 dias</option>
+        <option value="30" selected>30 dias</option>
+        <option value="mes">Este mês</option>
+      </select>
+    </div>
+
+    <div class="content">
+
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card fade-up d1">
+          <div class="kpi-top">
+            <span class="kpi-label">Em aberto</span>
+            <div class="kpi-icon" style="background:#eff6ff"><i class="fas fa-inbox" style="color:#2563eb"></i></div>
+          </div>
+          <div id="a-kpi-aberto" class="kpi-val" style="color:#0f172a">—</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:3px">aguardando ação</div>
+        </div>
+        <div class="kpi-card fade-up d2">
+          <div class="kpi-top">
+            <span class="kpi-label">Resolvidos</span>
+            <div class="kpi-icon" style="background:#f0fdf4"><i class="fas fa-check-circle" style="color:#16a34a"></i></div>
+          </div>
+          <div id="a-kpi-resolvidos" class="kpi-val" style="color:#16a34a">—</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:3px">no período</div>
+        </div>
+        <div class="kpi-card fade-up d3">
+          <div class="kpi-top">
+            <span class="kpi-label">Tempo médio</span>
+            <div class="kpi-icon" style="background:#fff7ed"><i class="fas fa-stopwatch" style="color:#ea580c"></i></div>
+          </div>
+          <div id="a-kpi-tempo" class="kpi-val" style="color:#ea580c">—</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:3px">dias para resolver</div>
+        </div>
+        <div class="kpi-card danger fade-up d4">
+          <div class="kpi-top">
+            <span class="kpi-label">SLA Vencido</span>
+            <div class="kpi-icon" style="background:#fef2f2"><i class="fas fa-exclamation-triangle" style="color:#dc2626"></i></div>
+          </div>
+          <div id="a-kpi-sla" class="kpi-val" style="color:#dc2626">—</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:3px">requerem atenção</div>
+        </div>
+      </div>
+
+      <!-- Gráficos linha 1 -->
+      <div class="charts-grid fade-up d2" style="margin-bottom:12px">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Ocorrências por Mês</span>
+            <span style="font-size:11px;color:#94a3b8">últimos 6 meses</span>
+          </div>
+          <div style="padding:16px"><canvas id="a-chart-mensal" height="110"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">Por Status</span></div>
+          <div style="padding:16px">
+            <canvas id="a-chart-status" height="130"></canvas>
+            <div id="status-leg" style="margin-top:10px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gráficos linha 2 -->
+      <div class="charts-row2 fade-up d3" style="margin-bottom:16px">
+        <div class="card">
+          <div class="card-head"><span class="card-title">Por Categoria</span></div>
+          <div style="padding:16px"><canvas id="a-chart-cat" height="120"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">Top Bairros</span></div>
+          <div style="padding:16px"><canvas id="a-chart-bairros" height="120"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Urgentes -->
+      <div class="card fade-up d2" style="margin-bottom:16px">
+        <div class="card-head">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="pulse"></div>
+            <span class="card-title">Urgentes — SLA Vencido ou &lt; 48h</span>
+          </div>
+          <a href="ocorrencias.html" style="font-size:11px;color:#2563eb;text-decoration:none;font-weight:500">Ver todas →</a>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Protocolo</th>
+                <th>Título</th>
+                <th>Bairro</th>
+                <th>Dias aberto</th>
+                <th>Prazo SLA</th>
+                <th style="text-align:right">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-urgentes">
+              <tr><td colspan="6" style="text-align:center;padding:28px;color:#9ca3af">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Atividade recente -->
+      <div class="card fade-up d3">
+        <div class="card-head">
+          <span class="card-title"><i class="fas fa-history" style="color:#6b7280;margin-right:6px"></i>Atividade Recente</span>
+        </div>
+        <div id="atividade-recente">
+          <div style="text-align:center;padding:28px;color:#9ca3af;font-size:13px">Carregando...</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+let grafA = {};
+
+const CORES_ST = {'Novo':'#2563eb','Em análise':'#ca8a04','Em andamento':'#ea580c','Resolvido':'#16a34a','Rejeitado':'#dc2626','Arquivado':'#9ca3af'};
+
+function renderG(id, tipo, dados, opts = {}) {
+  const ctx = document.getElementById(id)?.getContext('2d');
+  if (!ctx) return;
+  if (grafA[id]) grafA[id].destroy();
+  grafA[id] = new Chart(ctx, { type: tipo, data: dados,
+    options: { responsive: true, maintainAspectRatio: true, ...opts }});
+}
+
+function getFiltro() {
+  const v = document.getElementById('filtro-admin').value;
+  if (v === '0') { const d = new Date(); d.setHours(0,0,0,0); return { dataInicio: d.toISOString() }; }
+  if (v === 'mes') { const d = new Date(); d.setDate(1); d.setHours(0,0,0,0); return { dataInicio: d.toISOString() }; }
+  return { dataInicio: new Date(Date.now() - parseInt(v) * 86400000).toISOString() };
+}
+
+async function recarregar() {
+  await Promise.all([carregarKPIs(), carregarGraficos(), carregarUrgentes(), carregarAtividade()]);
+}
+
+async function carregarKPIs() {
+  const f = getFiltro();
+  const { data } = await db.from('ocorrencias').select('status,data_resolucao,data,prazo_sla')
+    .gte('data', f.dataInicio || '1970-01-01');
+  if (!data) return;
+  const abertos   = data.filter(o => !['Resolvido','Arquivado','Rejeitado'].includes(o.status)).length;
+  const resolvidos = data.filter(o => o.status === 'Resolvido').length;
+  const vencidos  = data.filter(o => o.prazo_sla && new Date(o.prazo_sla) < new Date() && o.status !== 'Resolvido').length;
+  let somaT = 0, cntT = 0;
+  data.forEach(o => { if (o.status==='Resolvido'&&o.data_resolucao) { somaT+=(new Date(o.data_resolucao)-new Date(o.data))/86400000; cntT++; } });
+  document.getElementById('a-kpi-aberto').textContent    = abertos.toLocaleString('pt-BR');
+  document.getElementById('a-kpi-resolvidos').textContent = resolvidos.toLocaleString('pt-BR');
+  document.getElementById('a-kpi-tempo').textContent     = cntT ? (somaT/cntT).toFixed(1) : '—';
+  document.getElementById('a-kpi-sla').textContent       = vencidos.toLocaleString('pt-BR');
+}
+
+async function carregarGraficos() {
+  const stats = await buscarEstatisticas(getFiltro());
+
+  // Mensal
+  const meses = [], counts = [];
+  for (let i=5;i>=0;i--) { const d=new Date(); d.setMonth(d.getMonth()-i); meses.push(d.toLocaleDateString('pt-BR',{month:'short',year:'2-digit'})); counts.push(0); }
+  const {data:dm} = await db.from('ocorrencias').select('data').gte('data', new Date(Date.now()-180*86400000).toISOString());
+  if (dm) dm.forEach(o => { const idx=5-Math.floor((new Date()-new Date(o.data))/(30*86400000)); if(idx>=0&&idx<6) counts[idx]++; });
+  renderG('a-chart-mensal','line',{labels:meses,datasets:[{data:counts,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,0.07)',fill:true,tension:0.4,pointBackgroundColor:'#2563eb',pointRadius:3,borderWidth:2}]},{
+    plugins:{legend:{display:false}},
+    scales:{x:{grid:{display:false},ticks:{font:{size:10},color:'#94a3b8'}},y:{grid:{color:'#f3f4f6'},ticks:{font:{size:10},color:'#94a3b8',stepSize:1},beginAtZero:true}}
+  });
+
+  // Status donut
+  const stArr = Object.entries(stats.porStatus).filter(([,v])=>v>0);
+  renderG('a-chart-status','doughnut',{labels:stArr.map(([k])=>k),datasets:[{data:stArr.map(([,v])=>v),backgroundColor:stArr.map(([k])=>CORES_ST[k]||'#9ca3af'),borderWidth:0,hoverOffset:4}]},{
+    cutout:'65%', plugins:{legend:{display:false}}
+  });
+  const totSt = stArr.reduce((s,[,v])=>s+v,0);
+  document.getElementById('status-leg').innerHTML = stArr.map(([k,v])=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px">
+      <div style="display:flex;align-items:center;gap:5px">
+        <span style="width:7px;height:7px;border-radius:2px;background:${CORES_ST[k]};display:inline-block"></span>
+        <span style="font-size:11px;color:#6b7280">${k}</span>
+      </div>
+      <span style="font-size:11px;font-weight:600;color:#374151">${v}</span>
+    </div>`).join('');
+
+  // Categoria barras
+  const cats = Object.entries(stats.porCategoria).sort((a,b)=>b[1]-a[1]);
+  renderG('a-chart-cat','bar',{labels:cats.map(([k])=>k),datasets:[{data:cats.map(([,v])=>v),backgroundColor:cats.map((_,i)=>`rgba(37,99,235,${0.9-i*0.07})`),borderRadius:5,borderSkipped:false}]},{
+    plugins:{legend:{display:false}},
+    scales:{x:{grid:{display:false},ticks:{font:{size:9},color:'#94a3b8',maxRotation:35}},y:{grid:{color:'#f3f4f6'},ticks:{font:{size:9},color:'#94a3b8',stepSize:1},beginAtZero:true}}
+  });
+
+  // Bairros horizontais
+  const bArr = Object.entries(stats.porBairro).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  renderG('a-chart-bairros','bar',{labels:bArr.map(([k])=>k),datasets:[{data:bArr.map(([,v])=>v),backgroundColor:'rgba(124,58,237,0.8)',borderRadius:5,borderSkipped:false}]},{
+    indexAxis:'y', plugins:{legend:{display:false}},
+    scales:{x:{grid:{color:'#f3f4f6'},ticks:{font:{size:10},color:'#94a3b8',stepSize:1},beginAtZero:true},y:{grid:{display:false},ticks:{font:{size:10},color:'#94a3b8'}}}
+  });
+}
+
+async function carregarUrgentes() {
+  const limite = new Date(Date.now() + 48*3600000);
+  const {data} = await db.from('ocorrencias').select('id,protocolo,titulo,bairro,data,prazo_sla,status')
+    .not('prazo_sla','is',null).not('status','in','("Resolvido","Arquivado","Rejeitado")')
+    .lte('prazo_sla', limite.toISOString()).order('prazo_sla',{ascending:true}).limit(15);
+  const tbody = document.getElementById('tbody-urgentes');
+  if (!data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:#9ca3af"><i class="fas fa-check-circle" style="color:#16a34a;margin-right:6px"></i>Nenhuma ocorrência urgente no momento.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(o => {
+    const sla = slaStatus(o.prazo_sla);
+    const dias = calcularDiasAberto(o.data);
+    const pillCls = sla.label === 'Vencido' ? 'urgente-vencido' : 'urgente-48h';
+    return `<tr>
+      <td><span class="mono" style="font-size:11px;color:#6b7280">${o.protocolo||'—'}</span></td>
+      <td style="font-weight:500;color:#0f172a;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.titulo}</td>
+      <td style="color:#6b7280">${o.bairro}</td>
+      <td style="font-weight:600;color:#ea580c">${dias}d</td>
+      <td><span class="urgente-pill ${pillCls}"><i class="fas fa-clock"></i>${sla.label}</span></td>
+      <td style="text-align:right"><a href="detalhe.html?id=${o.id}" class="btn-manage"><i class="fas fa-pen"></i> Gerenciar</a></td>
+    </tr>`;
+  }).join('');
+}
+
+async function carregarAtividade() {
+  const {data} = await db.from('historico_status').select('*, ocorrencia:ocorrencias(titulo,protocolo)')
+    .order('created_at',{ascending:false}).limit(10);
+  const cont = document.getElementById('atividade-recente');
+  if (!data || data.length === 0) {
+    cont.innerHTML = '<div style="text-align:center;padding:24px;color:#9ca3af;font-size:13px">Nenhuma atividade registrada.</div>';
+    return;
+  }
+  const icMap = {
+    'Novo':        {icon:'fa-plus',       bg:'#eff6ff', color:'#2563eb'},
+    'Em análise':  {icon:'fa-search',     bg:'#fefce8', color:'#ca8a04'},
+    'Em andamento':{icon:'fa-tools',      bg:'#fff7ed', color:'#ea580c'},
+    'Resolvido':   {icon:'fa-check',      bg:'#f0fdf4', color:'#16a34a'},
+    'Rejeitado':   {icon:'fa-times',      bg:'#fef2f2', color:'#dc2626'},
+    'Arquivado':   {icon:'fa-archive',    bg:'#f9fafb', color:'#9ca3af'},
+  };
+  cont.innerHTML = data.map(h => {
+    const ic = icMap[h.status_novo] || {icon:'fa-circle', bg:'#f9fafb', color:'#9ca3af'};
+    return `<div class="activity-item">
+      <div class="activity-dot" style="background:${ic.bg}">
+        <i class="fas ${ic.icon}" style="color:${ic.color};font-size:12px"></i>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;color:#374151">
+          <span style="font-weight:600">${h.ocorrencia?.titulo || 'Ocorrência'}</span>
+          <span style="color:#94a3b8"> → </span>
+          <span style="font-weight:600;color:${ic.color}">${h.status_novo}</span>
+        </div>
+        ${h.comentario ? `<div style="font-size:11px;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${h.comentario}</div>` : ''}
+        <div style="font-size:11px;color:#94a3b8;margin-top:1px">${formatarDataHora(h.created_at)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const usuario = await protegerPagina(['gestor','admin']);
+  if (!usuario) return;
+  document.getElementById('admin-nome').textContent    = usuario.nome || 'Usuário';
+  document.getElementById('admin-role').textContent    = usuario.role;
+  document.getElementById('admin-avatar').textContent  = (usuario.nome||'A').charAt(0).toUpperCase();
+  await recarregar();
+});
+</script>
+</body>
+</html>

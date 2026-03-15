@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Cidade Resolve</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <link rel="stylesheet" href="css/custom.css">
+  <style>
+    * { font-family: 'DM Sans', sans-serif; }
+    .mono { font-family: 'DM Mono', monospace; }
+
+    body { background: #f4f6f9; }
+
+    /* Header */
+    .dash-header {
+      background: #fff;
+      border-bottom: 1px solid #e8eaed;
+      position: sticky; top: 0; z-index: 50;
+    }
+
+    /* KPI Cards */
+    .kpi-card {
+      background: #fff;
+      border: 1px solid #e8eaed;
+      border-radius: 12px;
+      padding: 20px;
+      transition: box-shadow 0.2s, transform 0.2s;
+    }
+    .kpi-card:hover {
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      transform: translateY(-1px);
+    }
+    .kpi-icon {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+    }
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.1;
+      margin: 8px 0 2px;
+      letter-spacing: -0.5px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: #6b7280;
+      font-weight: 500;
+    }
+    .kpi-trend {
+      font-size: 11px;
+      margin-top: 6px;
+      display: flex; align-items: center; gap: 3px;
+    }
+
+    /* Chart Cards */
+    .chart-card {
+      background: #fff;
+      border: 1px solid #e8eaed;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .chart-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Table */
+    .table-card {
+      background: #fff;
+      border: 1px solid #e8eaed;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .table-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #f0f1f3;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .search-input {
+      background: #f4f6f9;
+      border: 1px solid #e8eaed;
+      border-radius: 8px;
+      padding: 6px 12px 6px 32px;
+      font-size: 13px;
+      width: 200px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .search-input:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+    }
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th {
+      text-align: left;
+      padding: 10px 16px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      background: #f9fafb;
+      border-bottom: 1px solid #f0f1f3;
+    }
+    .data-table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid #f9fafb;
+      font-size: 13px;
+    }
+    .data-table tbody tr {
+      transition: background 0.15s;
+    }
+    .data-table tbody tr:hover { background: #f9fafb; }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .badge::before {
+      content: '';
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .badge-novo        { background: #eff6ff; color: #2563eb; }
+    .badge-analise     { background: #fefce8; color: #ca8a04; }
+    .badge-andamento   { background: #fff7ed; color: #ea580c; }
+    .badge-resolvido   { background: #f0fdf4; color: #16a34a; }
+    .badge-rejeitado   { background: #fef2f2; color: #dc2626; }
+    .badge-arquivado   { background: #f9fafb; color: #6b7280; }
+
+    /* Filters */
+    .filter-select {
+      background: #fff;
+      border: 1px solid #e8eaed;
+      border-radius: 8px;
+      padding: 7px 28px 7px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #374151;
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      transition: border-color 0.2s;
+    }
+    .filter-select:focus { border-color: #3b82f6; }
+
+    /* Pagination */
+    .page-btn {
+      width: 30px; height: 30px;
+      border: 1px solid #e8eaed;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px;
+      color: #6b7280;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .page-btn:hover:not(:disabled) { background: #f4f6f9; border-color: #d1d5db; }
+    .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Stat bar */
+    .stat-row {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 8px;
+    }
+    .stat-label { font-size: 12px; color: #6b7280; width: 120px; flex-shrink: 0; }
+    .stat-bar-wrap { flex: 1; background: #f0f1f3; border-radius: 4px; height: 6px; overflow: hidden; }
+    .stat-bar { height: 100%; border-radius: 4px; transition: width 0.8s ease; }
+    .stat-count { font-size: 12px; font-weight: 600; color: #374151; width: 28px; text-align: right; }
+
+    /* Animate in */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp 0.4s ease forwards; }
+    .delay-1 { animation-delay: 0.05s; opacity: 0; }
+    .delay-2 { animation-delay: 0.10s; opacity: 0; }
+    .delay-3 { animation-delay: 0.15s; opacity: 0; }
+    .delay-4 { animation-delay: 0.20s; opacity: 0; }
+    .delay-5 { animation-delay: 0.25s; opacity: 0; }
+
+    /* Live dot */
+    .live-dot {
+      width: 7px; height: 7px;
+      background: #10b981;
+      border-radius: 50%;
+      display: inline-block;
+      box-shadow: 0 0 0 0 rgba(16,185,129,0.4);
+      animation: pulse-dot 2s infinite;
+    }
+    @keyframes pulse-dot {
+      0%   { box-shadow: 0 0 0 0 rgba(16,185,129,0.4); }
+      70%  { box-shadow: 0 0 0 6px rgba(16,185,129,0); }
+      100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="dash-header">
+  <nav class="container mx-auto px-4 py-3">
+    <div class="flex items-center justify-between">
+      <a href="index.html" class="flex items-center space-x-2">
+        <i class="fas fa-city text-blue-600 text-xl"></i>
+        <span class="text-lg font-bold text-gray-800">Cidade Resolve</span>
+      </a>
+      <div class="hidden md:flex items-center space-x-5 text-sm">
+        <a href="index.html" class="text-gray-500 hover:text-gray-800 transition font-medium">Início</a>
+        <a href="registrar.html" class="text-gray-500 hover:text-gray-800 transition font-medium">Reportar</a>
+        <a href="acompanhar.html" class="text-gray-500 hover:text-gray-800 transition font-medium">Acompanhar</a>
+        <a href="mapa.html" class="text-gray-500 hover:text-gray-800 transition font-medium">Mapa</a>
+        <a href="dashboard.html" class="text-blue-600 font-semibold">Dashboard</a>
+        <a href="transparencia.html" class="text-gray-500 hover:text-gray-800 transition font-medium">Transparência</a>
+        <div id="auth-container"></div>
+      </div>
+      <button id="mobile-menu-btn" class="md:hidden"><i class="fas fa-bars text-gray-600"></i></button>
+    </div>
+    <div id="mobile-menu" class="hidden md:hidden mt-3 pb-3 space-y-2 border-t pt-3 text-sm">
+      <a href="index.html" class="block text-gray-600">Início</a>
+      <a href="registrar.html" class="block text-gray-600">Reportar</a>
+      <a href="dashboard.html" class="block text-blue-600 font-semibold">Dashboard</a>
+    </div>
+  </nav>
+</header>
+
+<div class="container mx-auto px-4 py-6 max-w-7xl">
+
+  <!-- Page Title + Filters -->
+  <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+    <div>
+      <div class="flex items-center gap-2 mb-1">
+        <h1 class="text-xl font-bold text-gray-900">Dashboard Público</h1>
+        <span class="flex items-center gap-1.5 text-xs text-gray-500 bg-white border border-gray-200 rounded-full px-2.5 py-1">
+          <span class="live-dot"></span> Tempo real
+        </span>
+      </div>
+      <p class="text-sm text-gray-500">Ocorrências registradas em Fortaleza — CE</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <select id="filtro-periodo" onchange="recarregar()" class="filter-select">
+        <option value="7">Últimos 7 dias</option>
+        <option value="30" selected>Últimos 30 dias</option>
+        <option value="90">Últimos 3 meses</option>
+        <option value="180">Últimos 6 meses</option>
+        <option value="365">Último ano</option>
+        <option value="0">Todos</option>
+      </select>
+      <select id="filtro-bairro" onchange="recarregar()" class="filter-select">
+        <option value="">Todos os bairros</option>
+      </select>
+      <select id="filtro-categoria" onchange="recarregar()" class="filter-select">
+        <option value="">Todas as categorias</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
+
+    <div class="kpi-card fade-up delay-1">
+      <div class="flex items-center justify-between">
+        <span class="kpi-label">Total</span>
+        <div class="kpi-icon" style="background:#eff6ff">
+          <i class="fas fa-layer-group" style="color:#2563eb"></i>
+        </div>
+      </div>
+      <div id="kpi-total" class="kpi-value" style="color:#111827">—</div>
+      <div class="kpi-label">ocorrências</div>
+    </div>
+
+    <div class="kpi-card fade-up delay-2">
+      <div class="flex items-center justify-between">
+        <span class="kpi-label">Novas</span>
+        <div class="kpi-icon" style="background:#eff6ff">
+          <i class="fas fa-plus-circle" style="color:#3b82f6"></i>
+        </div>
+      </div>
+      <div id="kpi-novas" class="kpi-value" style="color:#2563eb">—</div>
+      <div class="kpi-label">aguardando triagem</div>
+    </div>
+
+    <div class="kpi-card fade-up delay-3">
+      <div class="flex items-center justify-between">
+        <span class="kpi-label">Em andamento</span>
+        <div class="kpi-icon" style="background:#fff7ed">
+          <i class="fas fa-tools" style="color:#ea580c"></i>
+        </div>
+      </div>
+      <div id="kpi-andamento" class="kpi-value" style="color:#ea580c">—</div>
+      <div class="kpi-label">em execução</div>
+    </div>
+
+    <div class="kpi-card fade-up delay-4">
+      <div class="flex items-center justify-between">
+        <span class="kpi-label">Resolvidas</span>
+        <div class="kpi-icon" style="background:#f0fdf4">
+          <i class="fas fa-check-circle" style="color:#16a34a"></i>
+        </div>
+      </div>
+      <div id="kpi-resolvidas" class="kpi-value" style="color:#16a34a">—</div>
+      <div class="kpi-label">concluídas</div>
+    </div>
+
+    <div class="kpi-card fade-up delay-5 col-span-2 md:col-span-1">
+      <div class="flex items-center justify-between">
+        <span class="kpi-label">Taxa de resolução</span>
+        <div class="kpi-icon" style="background:#faf5ff">
+          <i class="fas fa-chart-line" style="color:#7c3aed"></i>
+        </div>
+      </div>
+      <div id="kpi-taxa" class="kpi-value" style="color:#7c3aed">—</div>
+      <div class="kpi-label" id="kpi-tempo-label">tempo médio: — dias</div>
+    </div>
+
+  </div>
+
+  <!-- Charts Row 1: Line + Donut -->
+  <div class="grid lg:grid-cols-3 gap-4 mb-4">
+
+    <!-- Linha mensal (2/3) -->
+    <div class="chart-card lg:col-span-2 fade-up delay-2">
+      <div class="chart-title">
+        <span>Ocorrências por Mês</span>
+        <span class="text-xs text-gray-400 font-normal">últimos 6 meses</span>
+      </div>
+      <canvas id="chart-mensal" height="110"></canvas>
+    </div>
+
+    <!-- Status Donut (1/3) -->
+    <div class="chart-card fade-up delay-3">
+      <div class="chart-title">
+        <span>Status atual</span>
+      </div>
+      <canvas id="chart-status" height="140"></canvas>
+      <div id="status-legend" class="mt-3 space-y-1"></div>
+    </div>
+
+  </div>
+
+  <!-- Charts Row 2: Barras bairros + Categoria (barras horizontais) -->
+  <div class="grid lg:grid-cols-2 gap-4 mb-4">
+
+    <div class="chart-card fade-up delay-2">
+      <div class="chart-title">
+        <span>Top Bairros</span>
+        <span class="text-xs text-gray-400 font-normal">por volume</span>
+      </div>
+      <canvas id="chart-bairros" height="140"></canvas>
+    </div>
+
+    <div class="chart-card fade-up delay-3">
+      <div class="chart-title">
+        <span>Por Categoria</span>
+      </div>
+      <div id="categoria-bars" class="mt-1"></div>
+    </div>
+
+  </div>
+
+  <!-- Tabela -->
+  <div class="table-card fade-up delay-2">
+    <div class="table-header">
+      <div>
+        <h3 class="text-sm font-semibold text-gray-800">Ocorrências Recentes</h3>
+        <p id="paginacao-info" class="text-xs text-gray-400 mt-0.5">—</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="relative">
+          <i class="fas fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+          <input type="text" id="busca-tabela" placeholder="Buscar protocolo ou título..."
+            class="search-input" oninput="buscarTabela()">
+        </div>
+        <div class="flex gap-1">
+          <button id="btn-anterior" onclick="mudarPagina(-1)" class="page-btn" disabled>
+            <i class="fas fa-chevron-left"></i>
+          </button>
+          <button id="btn-proximo" onclick="mudarPagina(1)" class="page-btn">
+            <i class="fas fa-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Protocolo</th>
+            <th>Título</th>
+            <th>Categoria</th>
+            <th>Bairro</th>
+            <th>Status</th>
+            <th>Data</th>
+            <th style="text-align:right">Ação</th>
+          </tr>
+        </thead>
+        <tbody id="tabela-body">
+          <tr><td colspan="7" style="text-align:center;padding:40px;color:#9ca3af">Carregando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let graficos = {};
+let paginaAtual = 0;
+let totalRegistros = 0;
+const POR_PAGINA = 20;
+
+const CORES_STATUS = {
+  'Novo':         '#2563eb',
+  'Em análise':   '#ca8a04',
+  'Em andamento': '#ea580c',
+  'Resolvido':    '#16a34a',
+  'Rejeitado':    '#dc2626',
+  'Arquivado':    '#9ca3af'
+};
+
+function badgeStatusCustom(status) {
+  const map = {
+    'Novo':         'badge-novo',
+    'Em análise':   'badge-analise',
+    'Em andamento': 'badge-andamento',
+    'Resolvido':    'badge-resolvido',
+    'Rejeitado':    'badge-rejeitado',
+    'Arquivado':    'badge-arquivado'
+  };
+  return `<span class="badge ${map[status] || 'badge-arquivado'}">${status}</span>`;
+}
+
+function getFiltros() {
+  const dias = parseInt(document.getElementById('filtro-periodo').value);
+  const bairro = document.getElementById('filtro-bairro').value;
+  const categoria = document.getElementById('filtro-categoria').value;
+  const dataInicio = dias > 0 ? new Date(Date.now() - dias * 86400000).toISOString() : null;
+  return { dataInicio, bairro: bairro || null, categoria: categoria || null };
+}
+
+async function recarregar() {
+  paginaAtual = 0;
+  await Promise.all([carregarKPIs(), carregarGraficos(), carregarTabela()]);
+}
+
+async function carregarKPIs() {
+  const stats = await buscarEstatisticas(getFiltros());
+  const total = stats.total;
+  const resolvidas = stats.porStatus['Resolvido'] || 0;
+  const novas = stats.porStatus['Novo'] || 0;
+  const andamento = (stats.porStatus['Em andamento'] || 0) + (stats.porStatus['Em análise'] || 0);
+  const taxa = total > 0 ? ((resolvidas / total) * 100).toFixed(1) : 0;
+
+  document.getElementById('kpi-total').textContent = total.toLocaleString('pt-BR');
+  document.getElementById('kpi-novas').textContent = novas.toLocaleString('pt-BR');
+  document.getElementById('kpi-andamento').textContent = andamento.toLocaleString('pt-BR');
+  document.getElementById('kpi-resolvidas').textContent = resolvidas.toLocaleString('pt-BR');
+  document.getElementById('kpi-taxa').textContent = taxa + '%';
+  document.getElementById('kpi-tempo-label').textContent =
+    `tempo médio: ${stats.tempoMedio || '—'} dias`;
+}
+
+async function carregarGraficos() {
+  const f = getFiltros();
+  const stats = await buscarEstatisticas(f);
+
+  // ── Gráfico linha mensal ──
+  const meses = [], countsMes = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(); d.setMonth(d.getMonth() - i);
+    meses.push(d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }));
+    countsMes.push(0);
+  }
+  const { data: dadosMensais } = await db.from('ocorrencias').select('data')
+    .gte('data', new Date(Date.now() - 180 * 86400000).toISOString());
+  if (dadosMensais) {
+    dadosMensais.forEach(o => {
+      const d = new Date(o.data);
+      const idx = 5 - Math.floor((new Date() - d) / (30 * 86400000));
+      if (idx >= 0 && idx < 6) countsMes[idx]++;
+    });
+  }
+  renderGrafico('chart-mensal', 'line', {
+    labels: meses,
+    datasets: [{
+      data: countsMes,
+      borderColor: '#2563eb',
+      backgroundColor: 'rgba(37,99,235,0.08)',
+      fill: true, tension: 0.4,
+      pointBackgroundColor: '#2563eb',
+      pointRadius: 4, pointHoverRadius: 6,
+      borderWidth: 2
+    }]
+  }, {
+    plugins: { legend: { display: false }, tooltip: { callbacks: {
+      label: ctx => ` ${ctx.raw} ocorrências`
+    }}},
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 11, family: 'DM Sans' }, color: '#9ca3af' } },
+      y: { grid: { color: '#f3f4f6' }, ticks: { font: { size: 11, family: 'DM Sans' }, color: '#9ca3af', stepSize: 1 }, beginAtZero: true }
+    }
+  });
+
+  // ── Donut status ──
+  const statuses = Object.entries(stats.porStatus).filter(([,v]) => v > 0);
+  renderGrafico('chart-status', 'doughnut', {
+    labels: statuses.map(([k]) => k),
+    datasets: [{
+      data: statuses.map(([,v]) => v),
+      backgroundColor: statuses.map(([k]) => CORES_STATUS[k] || '#9ca3af'),
+      borderWidth: 0, hoverOffset: 4
+    }]
+  }, {
+    cutout: '68%',
+    plugins: { legend: { display: false }, tooltip: { callbacks: {
+      label: ctx => ` ${ctx.label}: ${ctx.raw}`
+    }}}
+  });
+
+  // Legenda manual do donut
+  const legendEl = document.getElementById('status-legend');
+  const total = statuses.reduce((s,[,v]) => s+v, 0);
+  legendEl.innerHTML = statuses.map(([k,v]) => `
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-1.5">
+        <span style="width:8px;height:8px;border-radius:2px;background:${CORES_STATUS[k]};display:inline-block;flex-shrink:0"></span>
+        <span style="font-size:11px;color:#6b7280">${k}</span>
+      </div>
+      <span style="font-size:11px;font-weight:600;color:#374151">${v} <span style="color:#9ca3af;font-weight:400">(${total>0?((v/total)*100).toFixed(0):0}%)</span></span>
+    </div>`).join('');
+
+  // ── Barras bairros ──
+  const bairrosArr = Object.entries(stats.porBairro).sort((a,b) => b[1]-a[1]).slice(0,8);
+  renderGrafico('chart-bairros', 'bar', {
+    labels: bairrosArr.map(([k]) => k),
+    datasets: [{
+      data: bairrosArr.map(([,v]) => v),
+      backgroundColor: bairrosArr.map((_,i) => `rgba(37,99,235,${0.9 - i*0.08})`),
+      borderRadius: 6, borderSkipped: false
+    }]
+  }, {
+    plugins: { legend: { display: false }, tooltip: { callbacks: {
+      label: ctx => ` ${ctx.raw} ocorrências`
+    }}},
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 10, family: 'DM Sans' }, color: '#9ca3af', maxRotation: 30 } },
+      y: { grid: { color: '#f3f4f6' }, ticks: { font: { size: 10, family: 'DM Sans' }, color: '#9ca3af', stepSize: 1 }, beginAtZero: true }
+    }
+  });
+
+  // ── Barras horizontais de categoria (HTML puro, mais elegante) ──
+  const cats = Object.entries(stats.porCategoria).sort((a,b) => b[1]-a[1]);
+  const maxCat = cats.length > 0 ? cats[0][1] : 1;
+  const coresBar = ['#2563eb','#3b82f6','#60a5fa','#93c5fd','#bfdbfe','#dbeafe','#eff6ff'];
+  const catEl = document.getElementById('categoria-bars');
+  catEl.innerHTML = cats.map(([nome, count], i) => `
+    <div class="stat-row">
+      <span class="stat-label" title="${nome}">${nome.length > 15 ? nome.slice(0,14)+'…' : nome}</span>
+      <div class="stat-bar-wrap">
+        <div class="stat-bar" style="width:${(count/maxCat*100).toFixed(1)}%;background:${coresBar[i]||'#2563eb'}"></div>
+      </div>
+      <span class="stat-count">${count}</span>
+    </div>`).join('');
+}
+
+function renderGrafico(id, tipo, dados, opts = {}) {
+  const ctx = document.getElementById(id)?.getContext('2d');
+  if (!ctx) return;
+  if (graficos[id]) graficos[id].destroy();
+  graficos[id] = new Chart(ctx, {
+    type: tipo, data: dados,
+    options: { responsive: true, maintainAspectRatio: true, ...opts }
+  });
+}
+
+async function carregarTabela() {
+  const tbody = document.getElementById('tabela-body');
+  tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:32px;color:#9ca3af">
+    <div style="width:20px;height:20px;border:2px solid #bfdbfe;border-top-color:#2563eb;border-radius:50%;animation:spin 0.7s linear infinite;margin:0 auto 8px"></div>
+    Carregando...</td></tr>`;
+
+  const f = { ...getFiltros(), pagina: paginaAtual, porPagina: POR_PAGINA };
+  const busca = document.getElementById('busca-tabela').value.trim();
+  const { data, count } = await buscarOcorrencias({ ...f });
+  totalRegistros = count || 0;
+
+  const inicio = paginaAtual * POR_PAGINA + 1;
+  const fim = Math.min((paginaAtual + 1) * POR_PAGINA, totalRegistros);
+  document.getElementById('paginacao-info').textContent =
+    totalRegistros > 0 ? `Mostrando ${inicio}–${fim} de ${totalRegistros.toLocaleString('pt-BR')} registros` : 'Nenhum registro';
+  document.getElementById('btn-anterior').disabled = paginaAtual === 0;
+  document.getElementById('btn-proximo').disabled = (paginaAtual + 1) * POR_PAGINA >= totalRegistros;
+
+  if (!data || data.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:40px;color:#9ca3af">
+      <i class="fas fa-inbox" style="font-size:24px;margin-bottom:8px;display:block"></i>
+      Nenhuma ocorrência encontrada.</td></tr>`;
+    return;
+  }
+
+  // Filtra por busca local se necessário
+  const filtrados = busca
+    ? data.filter(o => (o.protocolo||'').toLowerCase().includes(busca.toLowerCase())
+        || (o.titulo||'').toLowerCase().includes(busca.toLowerCase()))
+    : data;
+
+  tbody.innerHTML = filtrados.map(o => `
+    <tr>
+      <td><span class="mono" style="font-size:11px;color:#6b7280">${o.protocolo || '—'}</span></td>
+      <td style="font-weight:500;color:#111827;max-width:200px">
+        <span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px" title="${o.titulo||''}">${o.titulo || '—'}</span>
+      </td>
+      <td style="color:#6b7280">${o.categoria || '—'}</td>
+      <td style="color:#6b7280">${o.bairro || '—'}</td>
+      <td>${badgeStatusCustom(o.status)}</td>
+      <td style="color:#9ca3af;font-size:12px">${formatarData(o.data)}</td>
+      <td style="text-align:right">
+        <a href="acompanhar.html?protocolo=${o.protocolo}"
+           style="font-size:12px;color:#2563eb;font-weight:500;text-decoration:none;padding:4px 10px;background:#eff6ff;border-radius:6px;display:inline-block;transition:background 0.15s"
+           onmouseover="this.style.background='#dbeafe'" onmouseout="this.style.background='#eff6ff'">
+          Ver →
+        </a>
+      </td>
+    </tr>`).join('');
+}
+
+function mudarPagina(dir) {
+  paginaAtual += dir;
+  carregarTabela();
+}
+
+function buscarTabela() {
+  paginaAtual = 0;
+  carregarTabela();
+}
+
+async function popularFiltros() {
+  const stats = await buscarEstatisticas({});
+  const selBairro = document.getElementById('filtro-bairro');
+  const selCat = document.getElementById('filtro-categoria');
+  Object.keys(stats.porBairro).sort().forEach(b => {
+    const o = document.createElement('option'); o.value = b; o.textContent = b;
+    selBairro.appendChild(o);
+  });
+  Object.keys(stats.porCategoria).sort().forEach(c => {
+    const o = document.createElement('option'); o.value = c; o.textContent = c;
+    selCat.appendChild(o);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await popularFiltros();
+  await recarregar();
+});
+</script>
+<style>
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</body>
+</html>

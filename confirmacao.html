@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ocorrência Registrada — Cidade Resolve</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <link rel="stylesheet" href="css/custom.css">
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col">
+
+<header class="bg-white shadow-sm">
+  <nav class="container mx-auto px-4 py-4">
+    <div class="flex items-center justify-between">
+      <a href="index.html" class="flex items-center space-x-2">
+        <i class="fas fa-city text-blue-600 text-2xl"></i>
+        <span class="text-xl font-bold text-gray-800">Cidade Resolve</span>
+      </a>
+      <div id="auth-container"></div>
+    </div>
+  </nav>
+</header>
+
+<div class="flex-1 container mx-auto px-4 py-12 max-w-2xl">
+  <!-- Ícone de sucesso -->
+  <div class="text-center mb-8">
+    <div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce-once">
+      <i class="fas fa-check-circle text-green-500 text-4xl"></i>
+    </div>
+    <h1 class="text-3xl font-bold text-gray-800 mb-2">Ocorrência Registrada!</h1>
+    <p class="text-gray-600">Sua solicitação foi recebida com sucesso. Guarde o protocolo abaixo.</p>
+  </div>
+
+  <!-- Card do protocolo -->
+  <div id="card-confirmacao" class="bg-white rounded-2xl shadow-lg p-8 mb-6">
+    <div id="loading-conf" class="text-center py-8">
+      <div class="w-8 h-8 border-4 border-blue-300 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
+      <p class="text-gray-500 text-sm">Carregando informações...</p>
+    </div>
+    <div id="conteudo-conf" class="hidden">
+      <!-- Protocolo -->
+      <div class="bg-gradient-to-r from-blue-600 to-blue-700 rounded-xl p-6 text-white mb-6 text-center">
+        <p class="text-blue-200 text-sm mb-1">Número do Protocolo</p>
+        <p id="protocolo-display" class="text-3xl font-bold tracking-widest mb-3">—</p>
+        <div class="flex justify-center space-x-3">
+          <button onclick="copiarProtocolo()" class="flex items-center space-x-2 bg-white bg-opacity-20 hover:bg-opacity-30 px-4 py-2 rounded-lg text-sm transition">
+            <i class="fas fa-copy"></i><span>Copiar</span>
+          </button>
+          <button onclick="compartilhar()" id="btn-compartilhar" class="flex items-center space-x-2 bg-white bg-opacity-20 hover:bg-opacity-30 px-4 py-2 rounded-lg text-sm transition">
+            <i class="fas fa-share-alt"></i><span>Compartilhar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Detalhes -->
+      <div class="grid sm:grid-cols-2 gap-4 mb-6">
+        <div class="bg-gray-50 rounded-xl p-4">
+          <p class="text-xs text-gray-500 mb-1">Categoria</p>
+          <p id="conf-categoria" class="font-semibold text-gray-800">—</p>
+        </div>
+        <div class="bg-gray-50 rounded-xl p-4">
+          <p class="text-xs text-gray-500 mb-1">Bairro</p>
+          <p id="conf-bairro" class="font-semibold text-gray-800">—</p>
+        </div>
+        <div class="bg-gray-50 rounded-xl p-4">
+          <p class="text-xs text-gray-500 mb-1">Data do registro</p>
+          <p id="conf-data" class="font-semibold text-gray-800">—</p>
+        </div>
+        <div class="bg-gray-50 rounded-xl p-4">
+          <p class="text-xs text-gray-500 mb-1">Prazo para resolução</p>
+          <p id="conf-prazo" class="font-semibold text-gray-800">—</p>
+        </div>
+      </div>
+
+      <!-- Status atual -->
+      <div class="flex items-center space-x-3 bg-blue-50 rounded-xl p-4 mb-4">
+        <div class="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
+        <div>
+          <p class="text-sm text-blue-700 font-medium">Status atual: <strong>Novo</strong></p>
+          <p class="text-xs text-blue-600">Em breve uma secretaria irá analisar sua solicitação.</p>
+        </div>
+      </div>
+
+      <!-- Mensagem de email -->
+      <div id="aviso-email" class="hidden bg-green-50 border border-green-200 rounded-xl p-4 mb-4">
+        <div class="flex items-center space-x-2 text-green-700 text-sm">
+          <i class="fas fa-envelope"></i>
+          <span id="texto-email">Confirmação enviada para o seu email.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ações -->
+  <div id="acoes-conf" class="hidden grid sm:grid-cols-2 gap-4 mb-6">
+    <a id="btn-acompanhar" href="acompanhar.html" class="bg-blue-600 text-white py-3 rounded-xl font-semibold text-center hover:bg-blue-700 transition flex items-center justify-center space-x-2">
+      <i class="fas fa-search"></i><span>Acompanhar solicitação</span>
+    </a>
+    <a href="registrar.html" class="border-2 border-blue-600 text-blue-600 py-3 rounded-xl font-semibold text-center hover:bg-blue-50 transition flex items-center justify-center space-x-2">
+      <i class="fas fa-plus-circle"></i><span>Registrar outra</span>
+    </a>
+  </div>
+
+  <div class="text-center">
+    <a href="index.html" class="text-gray-500 hover:text-gray-700 text-sm">
+      <i class="fas fa-arrow-left mr-1"></i>Voltar ao início
+    </a>
+  </div>
+</div>
+
+<script>
+let ocorrenciaAtual = null;
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const params = new URLSearchParams(window.location.search);
+  const protocolo = params.get('protocolo');
+
+  if (!protocolo) {
+    document.getElementById('loading-conf').innerHTML =
+      '<p class="text-red-500">Protocolo não informado. <a href="index.html" class="underline">Voltar ao início</a></p>';
+    return;
+  }
+
+  // Tentar buscar no banco
+  ocorrenciaAtual = await buscarOcorrenciaPorProtocolo(protocolo);
+
+  document.getElementById('loading-conf').classList.add('hidden');
+  document.getElementById('conteudo-conf').classList.remove('hidden');
+  document.getElementById('acoes-conf').classList.remove('hidden');
+
+  // Preencher dados
+  const p = document.getElementById('protocolo-display');
+  p.textContent = protocolo;
+
+  if (ocorrenciaAtual) {
+    document.getElementById('conf-categoria').textContent = ocorrenciaAtual.categoria || '—';
+    document.getElementById('conf-bairro').textContent = ocorrenciaAtual.bairro || '—';
+    document.getElementById('conf-data').textContent = formatarDataHora(ocorrenciaAtual.data);
+    document.getElementById('conf-prazo').textContent = ocorrenciaAtual.prazo_sla
+      ? formatarData(ocorrenciaAtual.prazo_sla)
+      : 'A definir';
+    if (ocorrenciaAtual.email_contato) {
+      document.getElementById('aviso-email').classList.remove('hidden');
+      document.getElementById('texto-email').textContent =
+        `Confirmação enviada para ${ocorrenciaAtual.email_contato}`;
+    }
+  } else {
+    document.getElementById('conf-data').textContent = formatarDataHora(new Date().toISOString());
+  }
+
+  // Botão acompanhar
+  document.getElementById('btn-acompanhar').href = `acompanhar.html?protocolo=${protocolo}`;
+
+  // Esconder compartilhar se Web Share não disponível
+  if (!navigator.share) document.getElementById('btn-compartilhar').classList.add('hidden');
+});
+
+function copiarProtocolo() {
+  const p = document.getElementById('protocolo-display').textContent;
+  copiarTexto(p);
+}
+
+async function compartilhar() {
+  const p = document.getElementById('protocolo-display').textContent;
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: 'Cidade Resolve — Ocorrência Registrada',
+        text: `Registrei uma ocorrência em Fortaleza. Protocolo: ${p}`,
+        url: window.location.href
+      });
+    } catch (e) { /* cancelado pelo usuário */ }
+  }
+}
+</script>
+</body>
+</html>

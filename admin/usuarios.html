@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Usuários — Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/supabase.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/auth.js"></script>
+  <link rel="stylesheet" href="../css/custom.css">
+  <style>
+    *{font-family:'DM Sans',sans-serif}
+    body{background:#f0f2f5;margin:0}
+    .sidebar{width:220px;flex-shrink:0;background:#0f172a;display:flex;flex-direction:column;height:100vh;position:fixed;left:0;top:0}
+    .sidebar-logo{padding:20px 16px 16px;border-bottom:1px solid rgba(255,255,255,0.06)}
+    .brand{font-size:15px;font-weight:700;color:#fff} .sub{font-size:11px;color:#64748b;margin-top:2px}
+    .sidebar-nav{flex:1;padding:12px 10px;overflow-y:auto}
+    .nav-section{font-size:10px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.8px;padding:8px 8px 4px}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:500;color:#94a3b8;text-decoration:none;transition:background .15s,color .15s;margin-bottom:2px}
+    .nav-item:hover{background:rgba(255,255,255,0.06);color:#e2e8f0} .nav-item.active{background:rgba(59,130,246,0.15);color:#60a5fa}
+    .nav-item i{width:16px;text-align:center;font-size:13px}
+    .sidebar-footer{padding:12px 16px;border-top:1px solid rgba(255,255,255,0.06)}
+    .user-chip{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+    .user-avatar{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0}
+    .user-name{font-size:13px;font-weight:600;color:#e2e8f0} .user-role{font-size:11px;color:#64748b}
+    .logout-btn{width:100%;display:flex;align-items:center;gap:6px;font-size:12px;color:#64748b;background:none;border:none;cursor:pointer;padding:4px 0;transition:color .15s}
+    .logout-btn:hover{color:#f87171}
+    .main-wrap{margin-left:220px;min-height:100vh;display:flex;flex-direction:column}
+    .topbar{background:#fff;border-bottom:1px solid #e8eaed;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:40}
+    .topbar h1{font-size:16px;font-weight:700;color:#0f172a}
+    .content{padding:20px 24px;flex:1}
+    .card{background:#fff;border:1px solid #e8eaed;border-radius:12px;overflow:hidden}
+    .filter-bar{background:#fff;border:1px solid #e8eaed;border-radius:12px;padding:14px 16px;margin-bottom:16px}
+    .filter-input{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;font-size:13px;color:#374151;outline:none;font-family:'DM Sans',sans-serif;transition:border-color .15s;width:100%;box-sizing:border-box}
+    .filter-input:focus{border-color:#3b82f6;background:#fff}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;border:none;transition:background .15s;font-family:'DM Sans',sans-serif}
+    .btn-primary{background:#2563eb;color:#fff} .btn-primary:hover{background:#1d4ed8}
+    .btn-outline{background:#fff;border:1px solid #e2e8f0;color:#374151} .btn-outline:hover{background:#f8fafc}
+    .btn-danger-sm{background:#fef2f2;border:none;color:#dc2626;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;transition:background .15s}
+    .btn-danger-sm:hover{background:#fee2e2}
+    .btn-success-sm{background:#f0fdf4;border:none;color:#16a34a;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;transition:background .15s}
+    .btn-success-sm:hover{background:#dcfce7}
+    .data-table{width:100%;border-collapse:collapse}
+    .data-table th{text-align:left;padding:9px 14px;font-size:10px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:.5px;background:#f9fafb;border-bottom:1px solid #f0f1f3}
+    .data-table td{padding:10px 14px;border-bottom:1px solid #f9fafb;font-size:13px}
+    .data-table tbody tr:hover{background:#f9fafb}
+    .data-table tbody tr:last-child td{border-bottom:none}
+    .badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600}
+    .badge-admin{background:#fef2f2;color:#dc2626}
+    .badge-gestor{background:#faf5ff;color:#7c3aed}
+    .badge-cidadao{background:#f8fafc;color:#64748b}
+    .badge-ativo{background:#f0fdf4;color:#16a34a}
+    .badge-inativo{background:#fef2f2;color:#dc2626}
+    .avatar-cell{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0}
+    .role-select{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:500;color:#374151;outline:none;font-family:'DM Sans',sans-serif;cursor:pointer}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+    .modal-overlay.show{opacity:1;pointer-events:all}
+    .modal-box{background:#fff;border-radius:16px;padding:24px;width:100%;max-width:440px;margin:0 16px;box-shadow:0 20px 60px rgba(0,0,0,.2);transform:translateY(10px);transition:transform .2s}
+    .modal-overlay.show .modal-box{transform:translateY(0)}
+    .form-label{font-size:11px;font-weight:600;color:#374151;margin-bottom:4px;display:block}
+    .form-ctrl{width:100%;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;font-size:13px;color:#374151;outline:none;font-family:'DM Sans',sans-serif;transition:border-color .15s;box-sizing:border-box}
+    .form-ctrl:focus{border-color:#3b82f6;background:#fff}
+  </style>
+</head>
+<body>
+<div style="display:flex">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <a href="../index.html" style="text-decoration:none;display:flex;align-items:center;gap:8px">
+        <i class="fas fa-city" style="color:#3b82f6;font-size:18px"></i>
+        <div><div class="brand">Cidade Resolve</div><div class="sub">Painel Administrativo</div></div>
+      </a>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Gestão</div>
+      <a href="index.html" class="nav-item"><i class="fas fa-chart-pie"></i> Dashboard</a>
+      <a href="ocorrencias.html" class="nav-item"><i class="fas fa-clipboard-list"></i> Ocorrências</a>
+      <a href="usuarios.html" class="nav-item active"><i class="fas fa-users"></i> Usuários</a>
+      <div class="nav-section" style="margin-top:8px">Sistema</div>
+      <a href="../index.html" class="nav-item"><i class="fas fa-globe"></i> Site público</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="admin-avatar">A</div>
+        <div><div class="user-name" id="admin-nome">Carregando...</div><div class="user-role" id="admin-role">—</div></div>
+      </div>
+      <button class="logout-btn" onclick="fazerLogout()"><i class="fas fa-sign-out-alt"></i> Sair da conta</button>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <div class="topbar">
+      <div><h1>Gerenciar Usuários</h1></div>
+      <button onclick="abrirModalConvite()" class="btn btn-primary">
+        <i class="fas fa-user-plus"></i> Convidar Gestor
+      </button>
+    </div>
+
+    <div class="content">
+      <div class="filter-bar">
+        <input type="text" id="busca-usuario" placeholder="🔍  Buscar por nome ou email..." class="filter-input" oninput="filtrarTabela()">
+      </div>
+
+      <!-- Stats rápidos -->
+      <div id="user-stats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px"></div>
+
+      <div class="card">
+        <div style="overflow-x:auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Usuário</th><th>Email</th><th>Role</th><th>Secretaria</th>
+                <th>Status</th><th>Cadastro</th><th style="text-align:right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-usuarios">
+              <tr><td colspan="7" style="text-align:center;padding:32px;color:#9ca3af">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal convidar -->
+<div id="modal-convite" class="modal-overlay">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <span style="font-size:15px;font-weight:700;color:#0f172a">Convidar Gestor</span>
+      <button onclick="fecharModalConvite()" style="background:none;border:none;cursor:pointer;color:#9ca3af;font-size:16px"><i class="fas fa-times"></i></button>
+    </div>
+    <p style="font-size:12px;color:#9ca3af;margin-bottom:16px">O gestor receberá acesso ao painel administrativo.</p>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div><label class="form-label">Nome completo</label><input type="text" id="conv-nome" placeholder="Nome do gestor" class="form-ctrl"></div>
+      <div><label class="form-label">Email</label><input type="email" id="conv-email" placeholder="gestor@fortaleza.ce.gov.br" class="form-ctrl"></div>
+      <div>
+        <label class="form-label">Secretaria</label>
+        <select id="conv-secretaria" class="form-ctrl">
+          <option value="">Selecione a secretaria</option>
+          <option>Secretaria de Infraestrutura</option>
+          <option>Secretaria de Energia</option>
+          <option>Secretaria de Meio Ambiente</option>
+          <option>AMC - Autarquia de Trânsito</option>
+          <option>Secretaria de Lazer</option>
+          <option>Secretaria de Segurança</option>
+          <option>Ouvidoria Municipal</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button onclick="fecharModalConvite()" class="btn btn-outline" style="flex:1">Cancelar</button>
+      <button onclick="enviarConvite()" id="btn-enviar-convite" class="btn btn-primary" style="flex:1">
+        <i class="fas fa-paper-plane"></i> Enviar convite
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+let todosUsuarios=[],usuarioAdmin=null;
+
+const AVATAR_COLORS=['linear-gradient(135deg,#2563eb,#7c3aed)','linear-gradient(135deg,#16a34a,#0891b2)','linear-gradient(135deg,#ea580c,#dc2626)','linear-gradient(135deg,#ca8a04,#ea580c)'];
+
+document.addEventListener('DOMContentLoaded',async()=>{
+  usuarioAdmin=await protegerPagina(['admin']);
+  if(!usuarioAdmin)return;
+  document.getElementById('admin-nome').textContent=usuarioAdmin.nome||'Admin';
+  document.getElementById('admin-role').textContent=usuarioAdmin.role;
+  document.getElementById('admin-avatar').textContent=(usuarioAdmin.nome||'A').charAt(0).toUpperCase();
+  await carregarUsuarios();
+});
+
+async function carregarUsuarios(){
+  document.getElementById('tbody-usuarios').innerHTML='<tr><td colspan="7" style="text-align:center;padding:32px;color:#9ca3af"><div style="width:24px;height:24px;border:2px solid #bfdbfe;border-top-color:#2563eb;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto"></div></td></tr>';
+  todosUsuarios=await buscarTodosUsuarios();
+  // Stats
+  const total=todosUsuarios.length;
+  const admins=todosUsuarios.filter(u=>u.role==='admin').length;
+  const gestores=todosUsuarios.filter(u=>u.role==='gestor').length;
+  const ativos=todosUsuarios.filter(u=>u.ativo).length;
+  document.getElementById('user-stats').innerHTML=[
+    {label:'Total',val:total,color:'#2563eb',bg:'#eff6ff',icon:'fa-users'},
+    {label:'Admins',val:admins,color:'#dc2626',bg:'#fef2f2',icon:'fa-shield-alt'},
+    {label:'Gestores',val:gestores,color:'#7c3aed',bg:'#faf5ff',icon:'fa-user-tie'},
+    {label:'Ativos',val:ativos,color:'#16a34a',bg:'#f0fdf4',icon:'fa-check-circle'}
+  ].map(s=>`<div style="background:#fff;border:1px solid #e8eaed;border-radius:10px;padding:14px;display:flex;align-items:center;gap:10px">
+    <div style="width:36px;height:36px;border-radius:8px;background:${s.bg};display:flex;align-items:center;justify-content:center">
+      <i class="fas ${s.icon}" style="color:${s.color};font-size:14px"></i>
+    </div>
+    <div>
+      <div style="font-size:20px;font-weight:700;color:#0f172a;line-height:1">${s.val}</div>
+      <div style="font-size:11px;color:#9ca3af;margin-top:2px">${s.label}</div>
+    </div>
+  </div>`).join('');
+  renderTabela(todosUsuarios);
+}
+
+function renderTabela(lista){
+  const tbody=document.getElementById('tbody-usuarios');
+  if(lista.length===0){tbody.innerHTML='<tr><td colspan="7" style="text-align:center;padding:32px;color:#9ca3af">Nenhum usuário encontrado.</td></tr>';return;}
+  const roleMap={'admin':'badge-admin','gestor':'badge-gestor','cidadao':'badge-cidadao'};
+  tbody.innerHTML=lista.map((u,i)=>{
+    const avatarGrad=AVATAR_COLORS[i%AVATAR_COLORS.length];
+    const isMe=u.id===usuarioAdmin?.id;
+    return`<tr style="${!u.ativo?'opacity:.55':''}">
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="avatar-cell" style="background:${avatarGrad}">${(u.nome||'U').charAt(0).toUpperCase()}</div>
+          <div>
+            <div style="font-weight:600;color:#0f172a;font-size:13px">${u.nome||'—'} ${isMe?'<span style="font-size:10px;color:#9ca3af;font-weight:400">(você)</span>':''}</div>
+          </div>
+        </div>
+      </td>
+      <td style="color:#6b7280;font-size:12px">${u.email}</td>
+      <td>
+        <select class="role-select" onchange="alterarRole('${u.id}',this.value)" ${isMe?'disabled':''}>
+          <option value="cidadao" ${u.role==='cidadao'?'selected':''}>Cidadão</option>
+          <option value="gestor" ${u.role==='gestor'?'selected':''}>Gestor</option>
+          <option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>
+        </select>
+      </td>
+      <td style="color:#6b7280;font-size:12px">${u.secretaria||'—'}</td>
+      <td><span class="badge ${u.ativo?'badge-ativo':'badge-inativo'}">${u.ativo?'Ativo':'Inativo'}</span></td>
+      <td style="color:#9ca3af;font-size:11px">${formatarData(u.created_at)}</td>
+      <td style="text-align:right">
+        ${!isMe?`<button onclick="toggleAtivo('${u.id}',${u.ativo})" class="${u.ativo?'btn-danger-sm':'btn-success-sm'}">${u.ativo?'Desativar':'Ativar'}</button>`:'<span style="font-size:11px;color:#9ca3af">—</span>'}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function filtrarTabela(){
+  const t=document.getElementById('busca-usuario').value.trim().toLowerCase();
+  renderTabela(todosUsuarios.filter(u=>(u.nome||'').toLowerCase().includes(t)||(u.email||'').toLowerCase().includes(t)));
+}
+
+async function alterarRole(id,role){
+  try{await atualizarPerfil(id,{role});mostrarAlerta(`Role alterado para "${role}".`,'sucesso');}
+  catch(e){mostrarAlerta('Erro ao alterar role.','erro');}
+}
+
+async function toggleAtivo(id,ativo){
+  const ok=await confirmar(`Deseja ${ativo?'desativar':'reativar'} este usuário?`);
+  if(!ok)return;
+  try{await atualizarPerfil(id,{ativo:!ativo});mostrarAlerta(`Usuário ${!ativo?'ativado':'desativado'}.`,'sucesso');await carregarUsuarios();}
+  catch(e){mostrarAlerta('Erro ao alterar status.','erro');}
+}
+
+function abrirModalConvite(){document.getElementById('modal-convite').classList.add('show');}
+function fecharModalConvite(){document.getElementById('modal-convite').classList.remove('show');}
+
+async function enviarConvite(){
+  const nome=document.getElementById('conv-nome').value.trim();
+  const email=document.getElementById('conv-email').value.trim();
+  const secretaria=document.getElementById('conv-secretaria').value;
+  if(!nome||!email){mostrarAlerta('Preencha nome e email.','aviso');return;}
+  const btn=document.getElementById('btn-enviar-convite');
+  btn.disabled=true;btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> Enviando...';
+  try{
+    const{data,error:signupError}=await db.auth.signUp({email,password:'Mudar@123',options:{data:{nome}}});
+    if(signupError)throw signupError;
+    if(data.user){await criarPerfil(data.user.id,{nome,email,secretaria,role:'gestor'});}
+    mostrarAlerta(`Gestor "${nome}" criado. Senha provisória: Mudar@123`,'sucesso');
+    fecharModalConvite();['conv-nome','conv-email'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('conv-secretaria').value='';
+    await carregarUsuarios();
+  }catch(e){mostrarAlerta('Erro: '+e.message,'erro');}
+  finally{btn.disabled=false;btn.innerHTML='<i class="fas fa-paper-plane"></i> Enviar convite';}
+}
+</script>
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+</body>
+</html>

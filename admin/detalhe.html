@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalhe — Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="../js/supabase.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/auth.js"></script>
+  <link rel="stylesheet" href="../css/custom.css">
+  <style>
+    *{font-family:'DM Sans',sans-serif} .mono{font-family:'DM Mono',monospace}
+    body{background:#f0f2f5;margin:0}
+    .sidebar{width:220px;flex-shrink:0;background:#0f172a;display:flex;flex-direction:column;height:100vh;position:fixed;left:0;top:0}
+    .sidebar-logo{padding:20px 16px 16px;border-bottom:1px solid rgba(255,255,255,0.06)}
+    .brand{font-size:15px;font-weight:700;color:#fff} .sub{font-size:11px;color:#64748b;margin-top:2px}
+    .sidebar-nav{flex:1;padding:12px 10px;overflow-y:auto}
+    .nav-section{font-size:10px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.8px;padding:8px 8px 4px}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:500;color:#94a3b8;text-decoration:none;transition:background .15s,color .15s;margin-bottom:2px}
+    .nav-item:hover{background:rgba(255,255,255,0.06);color:#e2e8f0} .nav-item.active{background:rgba(59,130,246,0.15);color:#60a5fa}
+    .nav-item i{width:16px;text-align:center;font-size:13px}
+    .sidebar-footer{padding:12px 16px;border-top:1px solid rgba(255,255,255,0.06)}
+    .user-chip{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+    .user-avatar{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0}
+    .user-name{font-size:13px;font-weight:600;color:#e2e8f0} .user-role{font-size:11px;color:#64748b}
+    .logout-btn{width:100%;display:flex;align-items:center;gap:6px;font-size:12px;color:#64748b;background:none;border:none;cursor:pointer;padding:4px 0;transition:color .15s}
+    .logout-btn:hover{color:#f87171}
+    .main-wrap{margin-left:220px;min-height:100vh;display:flex;flex-direction:column}
+    .topbar{background:#fff;border-bottom:1px solid #e8eaed;padding:14px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:40}
+    .back-btn{display:flex;align-items:center;gap:6px;color:#6b7280;text-decoration:none;font-size:13px;font-weight:500;transition:color .15s}
+    .back-btn:hover{color:#0f172a}
+    .content{padding:20px 24px;flex:1}
+    .card{background:#fff;border:1px solid #e8eaed;border-radius:12px}
+    .card-head{padding:14px 16px;border-bottom:1px solid #f0f1f3;display:flex;align-items:center;gap:8px}
+    .card-head-title{font-size:13px;font-weight:600;color:#374151}
+    .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+    .badge-novo{background:#eff6ff;color:#2563eb} .badge-analise{background:#fefce8;color:#ca8a04}
+    .badge-andamento{background:#fff7ed;color:#ea580c} .badge-resolvido{background:#f0fdf4;color:#16a34a}
+    .badge-rejeitado{background:#fef2f2;color:#dc2626}
+    .info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:16px}
+    .info-cell{background:#f8fafc;border:1px solid #e8eaed;border-radius:8px;padding:10px 12px}
+    .info-label{font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+    .info-val{font-size:13px;font-weight:600;color:#374151}
+    #mapa-admin{height:180px;border-radius:8px}
+    .timeline-item{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid #f9fafb}
+    .timeline-item:last-child{border-bottom:none}
+    .tl-dot{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px}
+    .form-label{font-size:11px;font-weight:600;color:#374151;margin-bottom:4px;display:block}
+    .form-ctrl{width:100%;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;font-size:13px;color:#374151;outline:none;font-family:'DM Sans',sans-serif;transition:border-color .15s;box-sizing:border-box}
+    .form-ctrl:focus{border-color:#3b82f6;background:#fff}
+    textarea.form-ctrl{resize:none}
+    .form-ctrl-yellow{background:#fffbeb;border-color:#fde68a} .form-ctrl-yellow:focus{border-color:#f59e0b}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;border:none;transition:background .15s;font-family:'DM Sans',sans-serif;width:100%}
+    .btn-primary{background:#2563eb;color:#fff} .btn-primary:hover{background:#1d4ed8}
+    .btn-orange{background:#ea580c;color:#fff} .btn-orange:hover{background:#c2410c}
+    .btn-outline{background:#fff;border:1px solid #e2e8f0;color:#374151} .btn-outline:hover{background:#f8fafc}
+    .sla-bar-track{background:#f0f1f3;border-radius:4px;height:6px;overflow:hidden;margin-bottom:6px}
+    .sla-bar-fill{height:100%;border-radius:4px;transition:width 1s ease}
+  </style>
+</head>
+<body>
+<div style="display:flex">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <a href="../index.html" style="text-decoration:none;display:flex;align-items:center;gap:8px">
+        <i class="fas fa-city" style="color:#3b82f6;font-size:18px"></i>
+        <div><div class="brand">Cidade Resolve</div><div class="sub">Painel Administrativo</div></div>
+      </a>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Gestão</div>
+      <a href="index.html" class="nav-item"><i class="fas fa-chart-pie"></i> Dashboard</a>
+      <a href="ocorrencias.html" class="nav-item active"><i class="fas fa-clipboard-list"></i> Ocorrências</a>
+      <a href="usuarios.html" class="nav-item"><i class="fas fa-users"></i> Usuários</a>
+      <div class="nav-section" style="margin-top:8px">Sistema</div>
+      <a href="../index.html" class="nav-item"><i class="fas fa-globe"></i> Site público</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="admin-avatar">A</div>
+        <div><div class="user-name" id="admin-nome">Carregando...</div><div class="user-role" id="admin-role">—</div></div>
+      </div>
+      <button class="logout-btn" onclick="fazerLogout()"><i class="fas fa-sign-out-alt"></i> Sair da conta</button>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <div class="topbar">
+      <a href="ocorrencias.html" class="back-btn"><i class="fas fa-arrow-left"></i> Voltar</a>
+      <span style="color:#e2e8f0;font-size:14px">/</span>
+      <span style="font-size:15px;font-weight:700;color:#0f172a">Detalhe da Ocorrência</span>
+      <div id="badge-status-top"></div>
+    </div>
+
+    <div id="loading-detalhe" style="text-align:center;padding:48px">
+      <div style="width:32px;height:32px;border:3px solid #bfdbfe;border-top-color:#2563eb;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 12px"></div>
+      <p style="color:#9ca3af;font-size:13px">Carregando ocorrência...</p>
+    </div>
+
+    <div id="conteudo-detalhe" class="content" style="display:none">
+      <div style="display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start">
+
+        <!-- Coluna principal -->
+        <div style="display:flex;flex-direction:column;gap:14px">
+
+          <!-- Header da ocorrência -->
+          <div class="card" style="padding:20px">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px">
+              <div>
+                <span class="mono" id="d-protocolo" style="font-size:11px;color:#9ca3af;display:block;margin-bottom:4px">—</span>
+                <h2 id="d-titulo" style="font-size:20px;font-weight:700;color:#0f172a;margin:0">—</h2>
+              </div>
+              <div id="d-badge"></div>
+            </div>
+            <p id="d-descricao" style="font-size:13px;color:#6b7280;line-height:1.6;margin-bottom:16px"></p>
+            <div class="info-grid">
+              <div class="info-cell"><div class="info-label">Categoria</div><div class="info-val" id="d-categoria">—</div></div>
+              <div class="info-cell"><div class="info-label">Bairro</div><div class="info-val" id="d-bairro">—</div></div>
+              <div class="info-cell"><div class="info-label">Data</div><div class="info-val" id="d-data">—</div></div>
+              <div class="info-cell"><div class="info-label">Apoios</div><div class="info-val" id="d-upvotes" style="color:#2563eb">—</div></div>
+              <div class="info-cell"><div class="info-label">Avaliação</div><div class="info-val" id="d-avaliacao" style="color:#f59e0b">—</div></div>
+              <div class="info-cell"><div class="info-label">Contato</div><div class="info-val" id="d-contato" style="font-size:11px">—</div></div>
+            </div>
+          </div>
+
+          <!-- Fotos -->
+          <div id="card-fotos" class="card" style="display:none">
+            <div class="card-head"><i class="fas fa-images" style="color:#6b7280;font-size:12px"></i><span class="card-head-title">Fotos</span></div>
+            <div id="galeria-fotos" style="padding:14px;display:flex;flex-wrap:wrap;gap:8px"></div>
+          </div>
+
+          <!-- Mapa -->
+          <div id="card-mapa" class="card" style="display:none">
+            <div class="card-head"><i class="fas fa-map-marked-alt" style="color:#6b7280;font-size:12px"></i><span class="card-head-title">Localização</span></div>
+            <div style="padding:14px">
+              <div id="mapa-admin"></div>
+              <p id="d-endereco" style="font-size:12px;color:#9ca3af;margin-top:8px"></p>
+            </div>
+          </div>
+
+          <!-- Histórico -->
+          <div class="card">
+            <div class="card-head"><i class="fas fa-history" style="color:#6b7280;font-size:12px"></i><span class="card-head-title">Histórico de Status</span></div>
+            <div id="timeline">
+              <div style="padding:24px;text-align:center;color:#9ca3af;font-size:13px">Carregando...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sidebar de ações -->
+        <div style="display:flex;flex-direction:column;gap:14px;position:sticky;top:80px">
+
+          <!-- Atualizar Status -->
+          <div class="card" style="padding:16px">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:14px">
+              <i class="fas fa-pen" style="color:#6b7280;font-size:11px"></i>
+              <span style="font-size:13px;font-weight:600;color:#374151">Atualizar Status</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div>
+                <label class="form-label">Novo Status</label>
+                <select id="novo-status" class="form-ctrl">
+                  <option>Novo</option><option>Em análise</option><option>Em andamento</option>
+                  <option>Resolvido</option><option>Rejeitado</option><option>Arquivado</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Comentário público</label>
+                <textarea id="comentario-pub" rows="3" placeholder="Visível para o cidadão..." class="form-ctrl"></textarea>
+              </div>
+              <div>
+                <label class="form-label">Nota interna</label>
+                <textarea id="nota-interna" rows="2" placeholder="Somente gestores..." class="form-ctrl form-ctrl-yellow"></textarea>
+              </div>
+              <button id="btn-salvar-upd" onclick="salvarAtualizacao()" class="btn btn-primary">
+                <i class="fas fa-save"></i> Salvar Atualização
+              </button>
+            </div>
+          </div>
+
+          <!-- SLA -->
+          <div class="card" style="padding:16px">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:14px">
+              <i class="fas fa-clock" style="color:#ea580c;font-size:11px"></i>
+              <span style="font-size:13px;font-weight:600;color:#374151">Prazo SLA</span>
+            </div>
+            <div style="margin-bottom:10px">
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px">
+                <span style="color:#9ca3af">Progresso</span>
+                <span id="sla-pct-texto" style="font-weight:600;color:#374151">—</span>
+              </div>
+              <div class="sla-bar-track"><div id="sla-barra" class="sla-bar-fill" style="width:0%;background:#16a34a"></div></div>
+              <p id="sla-prazo-texto" style="font-size:11px;color:#9ca3af;margin-top:4px">—</p>
+            </div>
+            <div>
+              <label class="form-label">Ajustar prazo</label>
+              <input type="datetime-local" id="novo-prazo-sla" class="form-ctrl" style="margin-bottom:8px">
+              <button onclick="salvarPrazo()" class="btn btn-orange"><i class="fas fa-calendar-alt"></i> Atualizar prazo</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let ocorrenciaAdmin=null, usuarioAdmin=null;
+
+function badgeStatusLocal(s){
+  const map={'Novo':'badge-novo','Em análise':'badge-analise','Em andamento':'badge-andamento','Resolvido':'badge-resolvido','Rejeitado':'badge-rejeitado','Arquivado':'badge-arquivado'};
+  return`<span class="badge ${map[s]||'badge-arquivado'}">${s}</span>`;
+}
+
+document.addEventListener('DOMContentLoaded',async()=>{
+  usuarioAdmin=await protegerPagina(['gestor','admin']);
+  if(!usuarioAdmin)return;
+  document.getElementById('admin-nome').textContent=usuarioAdmin.nome||'Admin';
+  document.getElementById('admin-role').textContent=usuarioAdmin.role;
+  document.getElementById('admin-avatar').textContent=(usuarioAdmin.nome||'A').charAt(0).toUpperCase();
+  const id=new URLSearchParams(window.location.search).get('id');
+  if(!id){window.location.href='ocorrencias.html';return;}
+  await carregarDetalhe(id);
+});
+
+async function carregarDetalhe(id){
+  try{
+    const{data:occ,error}=await db.from('ocorrencias').select('*').eq('id',id).single();
+    if(error||!occ){mostrarAlerta('Ocorrência não encontrada.','erro');window.location.href='ocorrencias.html';return;}
+    ocorrenciaAdmin=occ;
+    const[historico,fotos]=await Promise.all([buscarHistorico(id),buscarFotos(id)]);
+    document.getElementById('loading-detalhe').style.display='none';
+    document.getElementById('conteudo-detalhe').style.display='block';
+
+    document.getElementById('d-protocolo').textContent=occ.protocolo||'—';
+    document.getElementById('d-titulo').textContent=occ.titulo;
+    document.getElementById('d-descricao').textContent=occ.descricao;
+    document.getElementById('d-categoria').textContent=occ.categoria;
+    document.getElementById('d-bairro').textContent=occ.bairro;
+    document.getElementById('d-data').textContent=formatarDataHora(occ.data);
+    document.getElementById('d-upvotes').textContent=(occ.upvotes||0)+' apoios';
+    document.getElementById('d-avaliacao').textContent=occ.avaliacao?'★'.repeat(occ.avaliacao)+'☆'.repeat(5-occ.avaliacao):'—';
+    document.getElementById('d-contato').textContent=[occ.email_contato,occ.telefone_contato].filter(Boolean).join(' | ')||'—';
+    document.getElementById('d-badge').innerHTML=badgeStatusLocal(occ.status);
+    document.getElementById('badge-status-top').innerHTML=badgeStatusLocal(occ.status);
+    document.getElementById('novo-status').value=occ.status;
+
+    // SLA
+    if(occ.prazo_sla){
+      const inicio=new Date(occ.data),fim=new Date(occ.prazo_sla),agora=new Date();
+      const pct=Math.min(Math.max(((agora-inicio)/(fim-inicio))*100,0),100).toFixed(0);
+      const cor=pct>=100?'#dc2626':pct>=80?'#ca8a04':'#16a34a';
+      document.getElementById('sla-barra').style.width=pct+'%';
+      document.getElementById('sla-barra').style.background=cor;
+      document.getElementById('sla-pct-texto').textContent=pct+'% usado';
+      document.getElementById('sla-prazo-texto').textContent='Prazo: '+formatarDataHora(occ.prazo_sla);
+      const dt=new Date(occ.prazo_sla);
+      document.getElementById('novo-prazo-sla').value=new Date(dt-dt.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    }
+
+    // Fotos
+    if(fotos.length>0){
+      document.getElementById('card-fotos').style.display='block';
+      document.getElementById('galeria-fotos').innerHTML=fotos.map(f=>`<a href="${f.url_publica}" target="_blank"><img src="${f.url_publica}" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #e8eaed;transition:opacity .15s" onmouseover="this.style.opacity='.8'" onmouseout="this.style.opacity='1'"></a>`).join('');
+    }
+
+    // Mapa
+    if(occ.latitude&&occ.longitude){
+      document.getElementById('card-mapa').style.display='block';
+      document.getElementById('d-endereco').textContent=occ.endereco||'';
+      setTimeout(()=>{
+        const m=L.map('mapa-admin').setView([occ.latitude,occ.longitude],16);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(m);
+        L.marker([occ.latitude,occ.longitude]).addTo(m).bindPopup(occ.titulo).openPopup();
+      },100);
+    }
+
+    // Timeline
+    const icMap={'Novo':{icon:'fa-plus',bg:'#eff6ff',color:'#2563eb'},'Em análise':{icon:'fa-search',bg:'#fefce8',color:'#ca8a04'},'Em andamento':{icon:'fa-tools',bg:'#fff7ed',color:'#ea580c'},'Resolvido':{icon:'fa-check',bg:'#f0fdf4',color:'#16a34a'},'Rejeitado':{icon:'fa-times',bg:'#fef2f2',color:'#dc2626'},'Arquivado':{icon:'fa-archive',bg:'#f9fafb',color:'#9ca3af'}};
+    const tl=document.getElementById('timeline');
+    if(historico.length===0){tl.innerHTML='<div style="padding:20px;text-align:center;color:#9ca3af;font-size:13px">Nenhum histórico registrado.</div>';return;}
+    tl.innerHTML=historico.map(h=>{
+      const ic=icMap[h.status_novo]||{icon:'fa-circle',bg:'#f9fafb',color:'#9ca3af'};
+      return`<div class="timeline-item">
+        <div class="tl-dot" style="background:${ic.bg}"><i class="fas ${ic.icon}" style="color:${ic.color}"></i></div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px">
+            <span style="font-size:13px;font-weight:700;color:${ic.color}">${h.status_novo}</span>
+            <span style="font-size:11px;color:#9ca3af">${formatarDataHora(h.created_at)}</span>
+          </div>
+          ${h.comentario?`<p style="font-size:12px;color:#6b7280;margin:0 0 4px">${h.comentario}</p>`:''}
+          ${h.nota_interna?`<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:6px 10px;font-size:11px;color:#92400e"><i class="fas fa-lock" style="margin-right:4px"></i><strong>Nota interna:</strong> ${h.nota_interna}</div>`:''}
+        </div>
+      </div>`;
+    }).join('');
+  }catch(err){mostrarAlerta('Erro ao carregar detalhe.','erro');console.error(err);}
+}
+
+async function salvarAtualizacao(){
+  if(!ocorrenciaAdmin)return;
+  const novoStatus=document.getElementById('novo-status').value;
+  const comentario=document.getElementById('comentario-pub').value.trim();
+  const nota=document.getElementById('nota-interna').value.trim();
+  const btn=document.getElementById('btn-salvar-upd');
+  btn.disabled=true;btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> Salvando...';
+  try{
+    const upd={status:novoStatus};
+    if(novoStatus==='Resolvido') upd.data_resolucao=new Date().toISOString();
+    await atualizarOcorrencia(ocorrenciaAdmin.id,upd);
+    await inserirHistoricoStatus({ocorrencia_id:ocorrenciaAdmin.id,status_anterior:ocorrenciaAdmin.status,status_novo:novoStatus,comentario:comentario||null,nota_interna:nota||null,alterado_por:usuarioAdmin?.id||null});
+    mostrarAlerta('Status atualizado!','sucesso');
+    document.getElementById('comentario-pub').value='';document.getElementById('nota-interna').value='';
+    await carregarDetalhe(ocorrenciaAdmin.id);
+  }catch(e){mostrarAlerta('Erro ao atualizar.','erro');}
+  finally{btn.disabled=false;btn.innerHTML='<i class="fas fa-save"></i> Salvar Atualização';}
+}
+
+async function salvarPrazo(){
+  if(!ocorrenciaAdmin)return;
+  const novoPrazo=document.getElementById('novo-prazo-sla').value;
+  if(!novoPrazo){mostrarAlerta('Selecione uma data.','aviso');return;}
+  try{await atualizarOcorrencia(ocorrenciaAdmin.id,{prazo_sla:new Date(novoPrazo).toISOString()});mostrarAlerta('Prazo SLA atualizado!','sucesso');await carregarDetalhe(ocorrenciaAdmin.id);}
+  catch(e){mostrarAlerta('Erro ao atualizar prazo.','erro');}
+}
+</script>
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+</body>
+</html>

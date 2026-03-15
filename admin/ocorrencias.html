@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ocorrências — Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="../js/supabase.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/auth.js"></script>
+  <link rel="stylesheet" href="../css/custom.css">
+  <style>
+    *{font-family:'DM Sans',sans-serif} .mono{font-family:'DM Mono',monospace}
+    body{background:#f0f2f5;margin:0}
+    .sidebar{width:220px;flex-shrink:0;background:#0f172a;display:flex;flex-direction:column;height:100vh;position:fixed;left:0;top:0}
+    .sidebar-logo{padding:20px 16px 16px;border-bottom:1px solid rgba(255,255,255,0.06)}
+    .brand{font-size:15px;font-weight:700;color:#fff} .sub{font-size:11px;color:#64748b;margin-top:2px}
+    .sidebar-nav{flex:1;padding:12px 10px;overflow-y:auto}
+    .nav-section{font-size:10px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.8px;padding:8px 8px 4px}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:500;color:#94a3b8;text-decoration:none;transition:background .15s,color .15s;margin-bottom:2px}
+    .nav-item:hover{background:rgba(255,255,255,0.06);color:#e2e8f0} .nav-item.active{background:rgba(59,130,246,0.15);color:#60a5fa}
+    .nav-item i{width:16px;text-align:center;font-size:13px}
+    .sidebar-footer{padding:12px 16px;border-top:1px solid rgba(255,255,255,0.06)}
+    .user-chip{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+    .user-avatar{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0}
+    .user-name{font-size:13px;font-weight:600;color:#e2e8f0} .user-role{font-size:11px;color:#64748b}
+    .logout-btn{width:100%;display:flex;align-items:center;gap:6px;font-size:12px;color:#64748b;background:none;border:none;cursor:pointer;padding:4px 0;transition:color .15s}
+    .logout-btn:hover{color:#f87171}
+    .main-wrap{margin-left:220px;min-height:100vh;display:flex;flex-direction:column}
+    .topbar{background:#fff;border-bottom:1px solid #e8eaed;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:40}
+    .topbar h1{font-size:16px;font-weight:700;color:#0f172a}
+    .content{padding:20px 24px;flex:1}
+    .card{background:#fff;border:1px solid #e8eaed;border-radius:12px;overflow:hidden}
+    .filter-bar{background:#fff;border:1px solid #e8eaed;border-radius:12px;padding:14px 16px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .filter-input{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 12px;font-size:12px;color:#374151;outline:none;font-family:'DM Sans',sans-serif;transition:border-color .15s}
+    .filter-input:focus{border-color:#3b82f6;background:#fff}
+    .btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;border:none;transition:background .15s;font-family:'DM Sans',sans-serif}
+    .btn-primary{background:#2563eb;color:#fff} .btn-primary:hover{background:#1d4ed8}
+    .btn-outline{background:#fff;border:1px solid #e2e8f0;color:#374151} .btn-outline:hover{background:#f8fafc}
+    .btn-green{background:#16a34a;color:#fff} .btn-green:hover{background:#15803d}
+    .btn-red{background:#dc2626;color:#fff} .btn-red:hover{background:#b91c1c}
+    .data-table{width:100%;border-collapse:collapse}
+    .data-table th{text-align:left;padding:9px 14px;font-size:10px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:.5px;background:#f9fafb;border-bottom:1px solid #f0f1f3}
+    .data-table td{padding:10px 14px;border-bottom:1px solid #f9fafb;font-size:12px}
+    .data-table tbody tr:hover{background:#f9fafb}
+    .data-table tbody tr:last-child td{border-bottom:none}
+    .badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600}
+    .badge-novo{background:#eff6ff;color:#2563eb} .badge-analise{background:#fefce8;color:#ca8a04}
+    .badge-andamento{background:#fff7ed;color:#ea580c} .badge-resolvido{background:#f0fdf4;color:#16a34a}
+    .badge-rejeitado{background:#fef2f2;color:#dc2626} .badge-arquivado{background:#f9fafb;color:#9ca3af}
+    .sla-ok{color:#16a34a;font-weight:600} .sla-warn{color:#ca8a04;font-weight:600} .sla-danger{color:#dc2626;font-weight:600}
+    .action-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:600;text-decoration:none;cursor:pointer;border:none;font-family:'DM Sans',sans-serif;transition:background .15s}
+    .action-view{background:#eff6ff;color:#2563eb} .action-view:hover{background:#dbeafe}
+    .action-edit{background:#f0fdf4;color:#16a34a} .action-edit:hover{background:#dcfce7}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+    .modal-overlay.show{opacity:1;pointer-events:all}
+    .modal-box{background:#fff;border-radius:16px;padding:24px;width:100%;max-width:440px;margin:0 16px;box-shadow:0 20px 60px rgba(0,0,0,.2);transform:translateY(10px);transition:transform .2s}
+    .modal-overlay.show .modal-box{transform:translateY(0)}
+    .modal-title{font-size:15px;font-weight:700;color:#0f172a;margin-bottom:4px}
+    .form-label{font-size:11px;font-weight:600;color:#374151;margin-bottom:4px;display:block}
+    .form-ctrl{width:100%;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;font-size:13px;color:#374151;outline:none;font-family:'DM Sans',sans-serif;transition:border-color .15s;box-sizing:border-box}
+    .form-ctrl:focus{border-color:#3b82f6;background:#fff}
+    textarea.form-ctrl{resize:none}
+    .form-ctrl-yellow{background:#fffbeb;border-color:#fde68a}
+    .form-ctrl-yellow:focus{border-color:#f59e0b}
+    .pag-wrap{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid #f0f1f3}
+    .pag-info{font-size:12px;color:#9ca3af}
+    .pag-btn{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;transition:background .15s;font-family:'DM Sans',sans-serif}
+    .pag-btn:hover:not(:disabled){background:#f0f1f3} .pag-btn:disabled{opacity:.4;cursor:default}
+  </style>
+</head>
+<body>
+<div style="display:flex">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <a href="../index.html" style="text-decoration:none;display:flex;align-items:center;gap:8px">
+        <i class="fas fa-city" style="color:#3b82f6;font-size:18px"></i>
+        <div><div class="brand">Cidade Resolve</div><div class="sub">Painel Administrativo</div></div>
+      </a>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Gestão</div>
+      <a href="index.html" class="nav-item"><i class="fas fa-chart-pie"></i> Dashboard</a>
+      <a href="ocorrencias.html" class="nav-item active"><i class="fas fa-clipboard-list"></i> Ocorrências</a>
+      <a href="usuarios.html" class="nav-item"><i class="fas fa-users"></i> Usuários</a>
+      <div class="nav-section" style="margin-top:8px">Sistema</div>
+      <a href="../index.html" class="nav-item"><i class="fas fa-globe"></i> Site público</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="admin-avatar">A</div>
+        <div><div class="user-name" id="admin-nome">Carregando...</div><div class="user-role" id="admin-role">—</div></div>
+      </div>
+      <button class="logout-btn" onclick="fazerLogout()"><i class="fas fa-sign-out-alt"></i> Sair da conta</button>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <div class="topbar">
+      <div><h1>Gerenciar Ocorrências</h1></div>
+      <div style="display:flex;gap:8px">
+        <button onclick="exportarCSV()" class="btn btn-green"><i class="fas fa-file-csv"></i> CSV</button>
+        <button onclick="exportarExcel()" class="btn btn-primary"><i class="fas fa-file-excel"></i> Excel</button>
+        <button onclick="exportarPDF()" class="btn btn-red"><i class="fas fa-file-pdf"></i> PDF</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="filter-bar">
+        <input type="text" id="f-busca" placeholder="🔍  Buscar protocolo, título..." class="filter-input" style="flex:1;min-width:200px">
+        <select id="f-status" class="filter-input">
+          <option value="">Todos os status</option>
+          <option>Novo</option><option>Em análise</option><option>Em andamento</option>
+          <option>Resolvido</option><option>Rejeitado</option>
+        </select>
+        <select id="f-categoria" class="filter-input">
+          <option value="">Todas as categorias</option>
+          <option>Buraco na via</option><option>Iluminação pública</option><option>Lixo e entulho</option>
+          <option>Calçada danificada</option><option>Árvore caída</option><option>Alagamento</option>
+          <option>Vandalismo</option><option>Esgoto a céu aberto</option><option>Sinalização de trânsito</option><option>Outros</option>
+        </select>
+        <input type="date" id="f-inicio" class="filter-input">
+        <input type="date" id="f-fim" class="filter-input">
+        <button onclick="aplicarFiltros()" class="btn btn-primary"><i class="fas fa-filter"></i> Filtrar</button>
+        <button onclick="limparFiltros()" class="btn btn-outline">Limpar</button>
+      </div>
+
+      <div class="card">
+        <div style="overflow-x:auto">
+          <table class="data-table" id="tabela-admin">
+            <thead>
+              <tr>
+                <th>Protocolo</th><th>Título</th><th>Categoria</th><th>Bairro</th>
+                <th>Status</th><th>SLA</th><th>Apoios</th><th>Data</th><th style="text-align:right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-admin">
+              <tr><td colspan="9" style="text-align:center;padding:32px;color:#9ca3af">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pag-wrap">
+          <span id="info-paginacao" class="pag-info">—</span>
+          <div style="display:flex;gap:6px">
+            <button id="btn-ant" class="pag-btn" onclick="mudarPag(-1)" disabled><i class="fas fa-chevron-left"></i></button>
+            <button id="btn-prox" class="pag-btn" onclick="mudarPag(1)"><i class="fas fa-chevron-right"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal status -->
+<div id="modal-status" class="modal-overlay">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div class="modal-title">Atualizar Status</div>
+      <button onclick="fecharModalStatus()" style="background:none;border:none;cursor:pointer;color:#9ca3af;font-size:16px"><i class="fas fa-times"></i></button>
+    </div>
+    <div style="background:#f8fafc;border-radius:8px;padding:10px 12px;margin-bottom:16px;font-size:12px;color:#6b7280;border:1px solid #e2e8f0">
+      <span id="modal-titulo-occ">—</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div>
+        <label class="form-label">Novo Status</label>
+        <select id="modal-novo-status" class="form-ctrl">
+          <option>Novo</option><option>Em análise</option><option>Em andamento</option>
+          <option>Resolvido</option><option>Rejeitado</option><option>Arquivado</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Comentário público <span style="color:#9ca3af;font-weight:400">(visível ao cidadão)</span></label>
+        <textarea id="modal-comentario" rows="2" placeholder="Descreva a atualização..." class="form-ctrl"></textarea>
+      </div>
+      <div>
+        <label class="form-label">Nota interna <span style="color:#9ca3af;font-weight:400">(somente gestores)</span></label>
+        <textarea id="modal-nota" rows="2" placeholder="Observações internas..." class="form-ctrl form-ctrl-yellow"></textarea>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button onclick="fecharModalStatus()" class="btn btn-outline" style="flex:1">Cancelar</button>
+      <button onclick="salvarStatus()" id="btn-salvar-status" class="btn btn-primary" style="flex:1;justify-content:center"><i class="fas fa-save"></i> Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let pag=0, total=0, POR_PAG=20, ocorrenciaModal=null, dadosExport=[], usuarioAdmin=null;
+
+function badgeStatusLocal(s){
+  const map={'Novo':'badge-novo','Em análise':'badge-analise','Em andamento':'badge-andamento','Resolvido':'badge-resolvido','Rejeitado':'badge-rejeitado','Arquivado':'badge-arquivado'};
+  return `<span class="badge ${map[s]||'badge-arquivado'}">${s}</span>`;
+}
+
+function getFiltros(){
+  return{busca:document.getElementById('f-busca').value.trim(),status:document.getElementById('f-status').value,
+  categoria:document.getElementById('f-categoria').value,
+  dataInicio:document.getElementById('f-inicio').value?document.getElementById('f-inicio').value+'T00:00:00.000Z':null,
+  dataFim:document.getElementById('f-fim').value?document.getElementById('f-fim').value+'T23:59:59.999Z':null};
+}
+
+async function aplicarFiltros(){pag=0;await carregarTabela();}
+function limparFiltros(){['f-busca','f-inicio','f-fim'].forEach(id=>document.getElementById(id).value='');['f-status','f-categoria'].forEach(id=>document.getElementById(id).value='');pag=0;carregarTabela();}
+
+async function carregarTabela(){
+  const tbody=document.getElementById('tbody-admin');
+  tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:32px;color:#9ca3af"><div style="width:24px;height:24px;border:2px solid #bfdbfe;border-top-color:#2563eb;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto"></div></td></tr>';
+  const f=getFiltros();
+  let q=db.from('ocorrencias').select('*',{count:'exact'});
+  if(f.busca) q=q.or(`titulo.ilike.%${f.busca}%,protocolo.ilike.%${f.busca}%`);
+  if(f.status) q=q.eq('status',f.status);
+  if(f.categoria) q=q.eq('categoria',f.categoria);
+  if(f.dataInicio) q=q.gte('data',f.dataInicio);
+  if(f.dataFim) q=q.lte('data',f.dataFim);
+  q=q.range(pag*POR_PAG,pag*POR_PAG+POR_PAG-1).order('data',{ascending:false});
+  const{data,count,error}=await q;
+  if(error){mostrarAlerta('Erro ao buscar dados.','erro');return;}
+  total=count||0; dadosExport=data||[];
+  document.getElementById('info-paginacao').textContent=`${pag*POR_PAG+1}–${Math.min((pag+1)*POR_PAG,total)} de ${total.toLocaleString('pt-BR')} ocorrências`;
+  document.getElementById('btn-ant').disabled=pag===0;
+  document.getElementById('btn-prox').disabled=(pag+1)*POR_PAG>=total;
+  if(!data||data.length===0){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:32px;color:#9ca3af">Nenhuma ocorrência encontrada.</td></tr>';return;}
+  tbody.innerHTML=data.map(o=>{
+    const sla=slaStatus(o.prazo_sla);
+    const slaCls=sla.label==='Vencido'?'sla-danger':sla.label.includes('48')?'sla-warn':'sla-ok';
+    const rowBg=o.prazo_sla&&new Date(o.prazo_sla)<new Date()&&o.status!=='Resolvido'?'background:#fff5f5':'' ;
+    return`<tr style="${rowBg}">
+      <td><span class="mono" style="font-size:11px;color:#6b7280">${o.protocolo||'—'}</span></td>
+      <td style="font-weight:500;color:#0f172a;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.titulo}</td>
+      <td style="color:#6b7280">${o.categoria}</td>
+      <td style="color:#6b7280">${o.bairro}</td>
+      <td>${badgeStatusLocal(o.status)}</td>
+      <td class="${slaCls}">${sla.label}</td>
+      <td style="color:#6b7280">${(o.upvotes||0)}</td>
+      <td style="color:#9ca3af">${formatarData(o.data)}</td>
+      <td style="text-align:right">
+        <div style="display:flex;justify-content:flex-end;gap:4px">
+          <a href="detalhe.html?id=${o.id}" class="action-btn action-view"><i class="fas fa-eye"></i> Ver</a>
+          <button onclick='abrirModalStatus(${JSON.stringify(o).replace(/'/g,"\\'")})' class="action-btn action-edit"><i class="fas fa-pen"></i></button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function mudarPag(d){pag+=d;carregarTabela();}
+
+function abrirModalStatus(occ){
+  ocorrenciaModal=occ;
+  document.getElementById('modal-titulo-occ').textContent=`${occ.protocolo} — ${occ.titulo}`;
+  document.getElementById('modal-novo-status').value=occ.status;
+  document.getElementById('modal-comentario').value='';
+  document.getElementById('modal-nota').value='';
+  document.getElementById('modal-status').classList.add('show');
+}
+function fecharModalStatus(){document.getElementById('modal-status').classList.remove('show');ocorrenciaModal=null;}
+
+async function salvarStatus(){
+  if(!ocorrenciaModal)return;
+  const novoStatus=document.getElementById('modal-novo-status').value;
+  const comentario=document.getElementById('modal-comentario').value.trim();
+  const nota=document.getElementById('modal-nota').value.trim();
+  const btn=document.getElementById('btn-salvar-status');
+  btn.disabled=true;btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> Salvando...';
+  try{
+    const upd={status:novoStatus};
+    if(novoStatus==='Resolvido') upd.data_resolucao=new Date().toISOString();
+    await atualizarOcorrencia(ocorrenciaModal.id,upd);
+    await inserirHistoricoStatus({ocorrencia_id:ocorrenciaModal.id,status_anterior:ocorrenciaModal.status,status_novo:novoStatus,comentario:comentario||null,nota_interna:nota||null,alterado_por:usuarioAdmin?.id||null});
+    mostrarAlerta('Status atualizado!','sucesso');
+    fecharModalStatus();await carregarTabela();
+  }catch(e){mostrarAlerta('Erro ao atualizar.','erro');}
+  finally{btn.disabled=false;btn.innerHTML='<i class="fas fa-save"></i> Salvar';}
+}
+
+function exportarCSV(){
+  const h=['Protocolo','Título','Categoria','Bairro','Status','Data','SLA','Apoios'];
+  const rows=dadosExport.map(o=>[o.protocolo||'',o.titulo||'',o.categoria||'',o.bairro||'',o.status||'',formatarData(o.data),formatarData(o.prazo_sla),o.upvotes||0]);
+  const csv=[h,...rows].map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}));
+  a.download=`cidade-resolve-${new Date().toISOString().slice(0,10)}.csv`;a.click();
+}
+function exportarExcel(){
+  if(typeof XLSX==='undefined'){mostrarAlerta('Biblioteca Excel não disponível.','aviso');return;}
+  const ws=XLSX.utils.json_to_sheet(dadosExport.map(o=>({Protocolo:o.protocolo||'',Título:o.titulo||'',Categoria:o.categoria||'',Bairro:o.bairro||'',Status:o.status||'',Data:formatarData(o.data),'Prazo SLA':formatarData(o.prazo_sla),Apoios:o.upvotes||0})));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Ocorrências');
+  XLSX.writeFile(wb,`cidade-resolve-${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+function exportarPDF(){
+  if(typeof window.jspdf==='undefined'){mostrarAlerta('Biblioteca PDF não disponível.','aviso');return;}
+  const{jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape'});
+  doc.setFontSize(16);doc.text('Cidade Resolve — Ocorrências',14,15);
+  doc.setFontSize(9);let y=25;
+  const cols=['Protocolo','Título','Categoria','Status','Data'];
+  doc.text(cols.join('   '),14,y);y+=5;doc.line(14,y,280,y);y+=5;
+  dadosExport.slice(0,50).forEach(o=>{
+    doc.text([o.protocolo||'',o.titulo?.slice(0,25)||'',o.categoria?.slice(0,15)||'',o.status||'',formatarData(o.data)].join('   '),14,y);
+    y+=6;if(y>190){doc.addPage();y=20;}
+  });
+  doc.save(`cidade-resolve-${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+document.addEventListener('DOMContentLoaded',async()=>{
+  usuarioAdmin=await protegerPagina(['gestor','admin']);
+  if(!usuarioAdmin)return;
+  document.getElementById('admin-nome').textContent=usuarioAdmin.nome||'Admin';
+  document.getElementById('admin-role').textContent=usuarioAdmin.role;
+  document.getElementById('admin-avatar').textContent=(usuarioAdmin.nome||'A').charAt(0).toUpperCase();
+  await carregarTabela();
+  document.getElementById('f-busca').addEventListener('keydown',e=>{if(e.key==='Enter')aplicarFiltros();});
+});
+</script>
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+</body>
+</html>

@@ -1,0 +1,167 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.title {
+  font-size: 1.9rem;
+  font-weight: 700;
+  margin: 0;
+  color: #0f172a;
+}
+
+.subtitle {
+  margin: 0;
+  color: rgba(15, 23, 42, 0.72);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.filterGroup {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.input {
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.7);
+  font-size: 0.95rem;
+  min-width: 220px;
+}
+
+.select {
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.7);
+  font-size: 0.95rem;
+}
+
+.button {
+  padding: 0.75rem 1rem;
+  border-radius: 0.85rem;
+  border: none;
+  background: #2563eb;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.buttonSecondary {
+  padding: 0.75rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(37, 99, 235, 0.55);
+  background: white;
+  color: #2563eb;
+  cursor: pointer;
+}
+
+.tableCard {
+  padding: 1rem;
+}
+
+.tableWrapper {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.tableHeader {
+  display: grid;
+  grid-template-columns: 2.2fr 3fr 1.6fr 1.6fr 1.2fr;
+  gap: 0.5rem;
+  font-weight: 700;
+  color: rgba(15, 23, 42, 0.75);
+}
+
+.tableRow {
+  display: grid;
+  grid-template-columns: 2.2fr 3fr 1.6fr 1.6fr 1.2fr;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  align-items: center;
+}
+
+.selectSmall {
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(148, 163, 184, 0.7);
+}
+
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(37, 99, 235, 0.5);
+  background: rgba(37, 99, 235, 0.08);
+  color: #1e3a8a;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+
+.pageButton {
+  padding: 0.65rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.7);
+  background: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.pageButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pageInfo {
+  font-weight: 600;
+  color: rgba(15, 23, 42, 0.8);
+}
+
+.empty {
+  padding: 1.2rem;
+  color: rgba(15, 23, 42, 0.65);
+}
+
+@media (max-width: 920px) {
+  .tableHeader,
+  .tableRow {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  .controls {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .filterGroup {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .input {
+    width: 100%;
+  }
+}
